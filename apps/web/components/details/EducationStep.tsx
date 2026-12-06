@@ -230,6 +230,7 @@ function StyledSelect({
 }
 
 const degreeOptions = [
+  { value: "", label: "Select a degree" },
   { value: "btech", label: "B.Tech" },
   { value: "bsc", label: "B.Sc" },
   { value: "ba", label: "B.A" },
@@ -237,16 +238,25 @@ const degreeOptions = [
   { value: "mba", label: "MBA" },
   { value: "other", label: "Other" },
 ];
-const graduationYears = Array.from({ length: 11 }, (_, index) => 2022 + index);
+const graduationYears = Array.from({ length: 91 }, (_, index) => 1960 + index);
 
 export default function EducationStep({
   onBack,
   onContinue,
   onSkip,
+  draft,
 }: OnboardingStepProps) {
   const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    onContinue();
+    const fields = new FormData(event.currentTarget);
+    const yearValue = String(fields.get("graduationYear") ?? "");
+    onContinue({ education: {
+      institution: String(fields.get("institution") ?? "").trim(),
+      degree: String(fields.get("degree") ?? "") || null,
+      fieldOfStudy: String(fields.get("specialization") ?? "") || null,
+      graduationYear: yearValue ? Number(yearValue) : null,
+      grade: String(fields.get("grade") ?? "") || null,
+    } });
   };
 
   return (
@@ -299,7 +309,7 @@ export default function EducationStep({
                     </span>
                     <StyledSelect
                       accessibleLabel="Degree"
-                      defaultValue="btech"
+                      defaultValue={draft?.education?.degree ?? ""}
                       id="degree"
                       name="degree"
                       options={degreeOptions}
@@ -314,7 +324,7 @@ export default function EducationStep({
                     </span>
                     <input
                       className={fieldClassName}
-                      defaultValue="Computer Science"
+                      defaultValue={draft?.education?.fieldOfStudy ?? ""}
                       name="specialization"
                       placeholder="e.g. Computer Science"
                       required
@@ -328,7 +338,7 @@ export default function EducationStep({
                     </span>
                     <input
                       className={fieldClassName}
-                      defaultValue="Northstar Institute"
+                      defaultValue={draft?.education?.institution ?? ""}
                       name="institution"
                       placeholder="Enter your institution"
                       required
@@ -341,14 +351,14 @@ export default function EducationStep({
                     </span>
                     <StyledSelect
                       accessibleLabel="Graduation year"
-                      defaultValue="2026"
+                      defaultValue={draft?.education?.graduationYear?.toString() ?? ""}
                       id="graduation-year"
                       layout="grid"
                       name="graduationYear"
-                      options={graduationYears.map((year) => ({
+                      options={[{ value: "", label: "Select year" }, ...graduationYears.map((year) => ({
                         value: String(year),
                         label: String(year),
-                      }))}
+                      }))]}
                       required
                     />
                   </label>

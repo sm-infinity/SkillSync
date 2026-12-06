@@ -1,4 +1,7 @@
+"use client";
+
 import Link from "next/link";
+import { useUser } from "@clerk/nextjs";
 
 export type DashboardSection =
   | "dashboard"
@@ -148,8 +151,10 @@ export default function DashboardSidebar({
 }: {
   activeItem: DashboardSection;
 }) {
+  const { user } = useUser();
+  const displayName = user?.fullName || user?.primaryEmailAddress?.emailAddress || "Your account";
   return (
-    <aside className="sticky top-0 flex h-screen min-h-256 w-[228px] shrink-0 flex-col border-r border-[#E2E8F0] bg-white px-3 py-5">
+    <aside className="sticky top-0 z-10 flex h-auto min-h-0 w-full shrink-0 flex-col border-b border-[#E2E8F0] bg-white px-3 py-3 md:h-screen md:min-h-256 md:w-[228px] md:border-b-0 md:border-r md:py-5">
       <Link
         href="/dashboard"
         className="flex items-center gap-3 px-2 text-base font-bold tracking-tight text-[#172554]"
@@ -160,10 +165,10 @@ export default function DashboardSidebar({
         SkillSync
       </Link>
 
-      <p className="mb-3 mt-8 px-2 text-[10px] font-bold uppercase tracking-[0.16em] text-[#94A3B8]">
+      <p className="mb-2 mt-4 hidden px-2 text-[10px] font-bold uppercase tracking-[0.16em] text-[#94A3B8] md:mb-3 md:mt-8 md:block">
         Career workspace
       </p>
-      <nav aria-label="Dashboard" className="flex flex-col gap-1">
+      <nav aria-label="Dashboard" className="flex gap-1 overflow-x-auto md:flex-col md:overflow-visible">
         {navigationItems.map((item) => {
           const isActive = item.id === activeItem;
 
@@ -172,7 +177,7 @@ export default function DashboardSidebar({
               key={item.id}
               href={item.href}
               aria-current={isActive ? "page" : undefined}
-              className={`flex min-h-10 items-center gap-3 rounded-lg px-3 text-[13px] transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#6366F1] ${
+              className={`flex min-h-10 shrink-0 items-center gap-2 rounded-lg px-3 text-[12px] transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#6366F1] md:gap-3 md:text-[13px] ${
                 isActive
                   ? "bg-[#EEF2FF] font-semibold text-[#4F46E5]"
                   : "font-medium text-[#475569] hover:bg-[#F8FAFC] hover:text-[#172554]"
@@ -184,36 +189,20 @@ export default function DashboardSidebar({
                   className="h-[18px] w-[18px]"
                 />
               </span>
-              {item.label}
+              <span className="whitespace-nowrap">{item.label}</span>
             </Link>
           );
         })}
       </nav>
 
-      <div className="mt-auto">
-        <div className="rounded-xl border border-[#E2E8F0] bg-[#FAFBFF] p-3">
-          <p className="text-xs font-semibold text-[#172554]">Pro plan</p>
-          <p className="mt-1.5 text-[10px] text-[#64748B]">
-            8 of 12 analyses used
-          </p>
-          <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-[#E2E8F0]">
-            <div className="h-full w-2/3 rounded-full bg-[#4F46E5]" />
-          </div>
-          <Link
-            href="/dashboard/settings"
-            className="mt-3 inline-block text-[10px] font-semibold text-[#4F46E5]"
-          >
-            Manage plan →
-          </Link>
-        </div>
-
+      <div className="mt-auto hidden md:block">
         <div className="mt-4 flex items-center gap-3 px-2 py-2">
           <span className="flex h-9 w-9 items-center justify-center rounded-full bg-[#EEF2FF] text-[11px] font-bold text-[#4F46E5]">
-            AM
+            {user?.firstName?.[0] ?? "U"}{user?.lastName?.[0] ?? ""}
           </span>
           <span>
             <span className="block text-xs font-semibold text-[#172554]">
-              Aarav Mehta
+              {displayName}
             </span>
             <span className="mt-0.5 block text-[10px] text-[#64748B]">
               Candidate

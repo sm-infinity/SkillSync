@@ -3,11 +3,18 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useState, type FormEvent } from "react";
+import { useSignIn, useSignUp } from "@clerk/nextjs";
+import { useRouter } from "next/navigation";
 
 type AuthMode = "signIn" | "signUp" | "forgotPassword";
 
 const inputClassName =
   "h-12 w-full rounded-lg border border-[#D9E1EC] bg-white px-3.5 text-sm text-[#0F172A] outline-none transition placeholder:text-[#94A3B8] focus:border-[#818CF8] focus:ring-4 focus:ring-[#4F46E5]/10";
+
+function requestedDestination(fallback: string) {
+  const destination = new URLSearchParams(window.location.search).get("redirect_url");
+  return destination?.startsWith("/") && !destination.startsWith("//") ? destination : fallback;
+}
 
 export default function SkillsyncAuthentication({
   initialMode = "signIn",
@@ -19,6 +26,12 @@ export default function SkillsyncAuthentication({
   const [signUpDetails, setSignUpDetails] = useState({ name: "", email: "" });
   const [showPassword, setShowPassword] = useState(false);
   const [status, setStatus] = useState("");
+  const [verificationPending, setVerificationPending] = useState(false);
+  const [newPasswordStep, setNewPasswordStep] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const { signIn, fetchStatus: signInFetchStatus } = useSignIn();
+  const { signUp, fetchStatus: signUpFetchStatus } = useSignUp();
+  const router = useRouter();
 
   const changeMode = (nextMode: AuthMode) => {
     setMode(nextMode);
@@ -26,6 +39,8 @@ export default function SkillsyncAuthentication({
       setSignUpStep(1);
     }
     setStatus("");
+    setVerificationPending(false);
+    setNewPasswordStep(false);
   };
 
   const handleSignUpDetails = (event: FormEvent<HTMLFormElement>) => {
@@ -39,7 +54,7 @@ export default function SkillsyncAuthentication({
     setStatus("");
   };
 
-  const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
+  const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const formData = new FormData(event.currentTarget);
 
@@ -51,11 +66,66 @@ export default function SkillsyncAuthentication({
       return;
     }
 
-    setStatus(
-      mode === "forgotPassword"
-        ? "Password reset is not connected yet. Please try again later."
-        : "Authentication is not connected yet. This form is a preview.",
-    );
+    const email = String(formData.get("email") ?? signUpDetails.email);
+    setBusy(true);
+    setStatus("");
+    try {
+      if (mode === "signUp" && verificationPending) {
+        const result = await signUp.verifications.verifyEmailCode({ code: String(formData.get("code")) });
+        if (result.error) throw result.error;
+        if (signUp.status === "complete") {
+          await signUp.finalize({ navigate: ({ decorateUrl }) => router.push(decorateUrl("/details")) });
+        }
+      } else if (mode === "signIn" && verificationPending) {
+        const result = await signIn.mfa.verifyEmailCode({ code: String(formData.get("code")) });
+        if (result.error) throw result.error;
+        if (signIn.status === "complete") await signIn.finalize({ navigate: ({ decorateUrl }) => router.push(decorateUrl(requestedDestination("/dashboard"))) });
+      } else if (mode === "signUp" && signUpStep === 2) {
+        const { error } = await signUp.password({ emailAddress: signUpDetails.email, password: String(formData.get("password")), firstName: signUpDetails.name.split(" ")[0], lastName: signUpDetails.name.split(" ").slice(1).join(" ") });
+        if (error) throw error;
+        const sent = await signUp.verifications.sendEmailCode();
+        if (sent.error) throw sent.error;
+        setVerificationPending(true);
+        setStatus("Check your email for a verification code.");
+      } else if (mode === "signIn") {
+        const { error } = await signIn.password({ emailAddress: email, password: String(formData.get("password")) });
+        if (error) throw error;
+        if (signIn.status === "complete") {
+          await signIn.finalize({ navigate: ({ session, decorateUrl }) => {
+            const destination = session?.currentTask ? "/dashboard" : decorateUrl(requestedDestination("/dashboard"));
+            if (destination.startsWith("http")) window.location.assign(destination);
+            else router.push(destination);
+          } });
+        } else if (signIn.status === "needs_client_trust") {
+          const factor = signIn.supportedSecondFactors.find((item) => item.strategy === "email_code");
+          if (factor) { await signIn.mfa.sendEmailCode(); setVerificationPending(true); setStatus("Enter the verification code sent to your email."); }
+          else setStatus("Your account requires an additional verification method. Use the secure sign-in portal to continue.");
+        } else {
+          setStatus("This sign-in needs another verification step. Check your account settings or contact support.");
+        }
+      } else {
+        if (!verificationPending) {
+          const result = await signIn.create({ identifier: email });
+          if (result.error) throw result.error;
+          const sent = await signIn.resetPasswordEmailCode.sendCode();
+          if (sent.error) throw sent.error;
+          setVerificationPending(true);
+          setStatus("We sent a password reset code to your email.");
+        } else if ((signIn.status as string) === "needs_new_password") {
+          const result = await signIn.resetPasswordEmailCode.submitPassword({ password: String(formData.get("newPassword")), signOutOfOtherSessions: true });
+          if (result.error) throw result.error;
+          if ((signIn.status as string) === "complete") await signIn.finalize({ navigate: ({ decorateUrl }) => router.push(decorateUrl(requestedDestination("/dashboard"))) });
+        } else {
+          const result = await signIn.resetPasswordEmailCode.verifyCode({ code: String(formData.get("code")) });
+          if (result.error) throw result.error;
+          if ((signIn.status as string) === "needs_new_password") { setNewPasswordStep(true); setStatus("Choose a new password to finish resetting your account."); }
+        }
+      }
+    } catch (error) {
+      setStatus(error instanceof Error ? error.message : "Authentication failed. Please try again.");
+    } finally {
+      setBusy(false);
+    }
   };
 
   const modeTitle = {
@@ -120,17 +190,9 @@ export default function SkillsyncAuthentication({
 
           <div className="relative space-y-4">
             <div className="grid grid-cols-2 gap-3">
-              <div className="rounded-xl border border-white/10 bg-white/[0.06] p-4">
-                <p className="text-2xl font-semibold">78</p>
-                <p className="mt-1 text-[10px] text-[#CBD5E1]">
-                  Resume quality
-                </p>
-              </div>
-              <div className="rounded-xl border border-white/10 bg-white/[0.06] p-4">
-                <p className="text-2xl font-semibold">82%</p>
-                <p className="mt-1 text-[10px] text-[#CBD5E1]">
-                  Target role fit
-                </p>
+              <div className="col-span-2 rounded-xl border border-white/10 bg-white/[0.06] p-4">
+                <p className="text-sm font-semibold">One connected workspace</p>
+                <p className="mt-2 text-[10px] leading-5 text-[#CBD5E1]">Profile, resume insights, opportunities and interview practice stay connected to your career goals.</p>
               </div>
             </div>
             <div className="rounded-xl border border-white/10 bg-[#202D3D]/70 p-4">
@@ -160,7 +222,7 @@ export default function SkillsyncAuthentication({
               </p>
             </div>
 
-            {mode !== "forgotPassword" && (
+            {mode !== "forgotPassword" && !verificationPending && (
               <div
                 aria-label="Authentication mode"
                 className="mt-7 grid grid-cols-2 rounded-lg bg-[#F1F5F9] p-1"
@@ -192,7 +254,7 @@ export default function SkillsyncAuthentication({
               </div>
             )}
 
-            {mode === "signUp" && (
+            {mode === "signUp" && !verificationPending && (
               <div className="mt-6 flex items-center gap-3">
                 {[1, 2].map((step) => (
                   <div
@@ -224,7 +286,7 @@ export default function SkillsyncAuthentication({
                   : handleSubmit
               }
             >
-              {mode === "signUp" && signUpStep === 1 && (
+              {mode === "signUp" && signUpStep === 1 && !verificationPending && (
                 <>
                   <div>
                     <label
@@ -239,7 +301,7 @@ export default function SkillsyncAuthentication({
                       defaultValue={signUpDetails.name}
                       id="full-name"
                       name="name"
-                      placeholder="Aarav Mehta"
+                      placeholder="Your name"
                       required
                     />
                   </div>
@@ -264,7 +326,7 @@ export default function SkillsyncAuthentication({
                 </>
               )}
 
-              {mode === "signUp" && signUpStep === 2 && (
+              {mode === "signUp" && signUpStep === 2 && !verificationPending && (
                 <div className="flex items-center justify-between gap-3 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-4 py-3">
                   <div>
                     <p className="text-[10px] font-medium text-[#64748B]">
@@ -284,7 +346,7 @@ export default function SkillsyncAuthentication({
                 </div>
               )}
 
-              {mode !== "signUp" && (
+              {mode !== "signUp" && !verificationPending && (
                 <div>
                   <label
                     className="mb-1.5 block text-xs font-medium text-[#334155]"
@@ -304,7 +366,13 @@ export default function SkillsyncAuthentication({
                 </div>
               )}
 
-              {mode !== "forgotPassword" &&
+              {verificationPending && !newPasswordStep && (
+                <div><label className="mb-1.5 block text-xs font-medium text-[#334155]" htmlFor="verification-code">Email verification code</label><input autoComplete="one-time-code" className={inputClassName} id="verification-code" name="code" inputMode="numeric" required /></div>
+              )}
+
+              {mode === "forgotPassword" && newPasswordStep && <div><label className="mb-1.5 block text-xs font-medium text-[#334155]" htmlFor="new-password">New password</label><input autoComplete="new-password" className={inputClassName} id="new-password" name="newPassword" minLength={8} type="password" required /></div>}
+
+              {mode !== "forgotPassword" && !verificationPending &&
                 (mode !== "signUp" || signUpStep === 2) && (
                   <>
                     <div>
@@ -404,9 +472,10 @@ export default function SkillsyncAuthentication({
 
               <button
                 className="h-12 w-full rounded-lg bg-[#4F46E5] text-sm font-semibold text-white shadow-[0_10px_24px_rgba(79,70,229,0.2)] transition hover:bg-[#4338CA]"
+                disabled={busy || signInFetchStatus === "fetching" || signUpFetchStatus === "fetching"}
                 type="submit"
               >
-                {mode === "signIn"
+                {busy ? "Please wait…" : verificationPending && !newPasswordStep ? (mode === "forgotPassword" ? "Verify reset code" : "Verify code") : newPasswordStep ? "Set new password" : mode === "signIn"
                   ? "Sign in"
                   : mode === "signUp"
                     ? signUpStep === 1
@@ -434,10 +503,11 @@ export default function SkillsyncAuthentication({
                   <span className="h-px flex-1 bg-[#E2E8F0]" />
                 </div>
                 <button
+                  onClick={async () => {
+                    const { error } = await signIn.sso({ strategy: "oauth_google", redirectCallbackUrl: "/sso-callback", redirectUrl: "/dashboard" });
+                    if (error) setStatus(error.message);
+                  }}
                   className="flex h-11 w-full items-center justify-center gap-2.5 rounded-lg border border-[#D9E1EC] bg-white text-xs font-semibold text-[#334155] transition hover:bg-[#F8FAFC]"
-                  onClick={() =>
-                    setStatus("Google sign-in is not configured yet.")
-                  }
                   type="button"
                 >
                   <Image

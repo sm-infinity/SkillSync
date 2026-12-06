@@ -1,0 +1,21 @@
+{
+  "name": "@skillsync/agent",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "bun --watch src/main.ts dev",
+    "start": "node dist/main.js start",
+    "check-types": "tsc --noEmit -p tsconfig.json",
+    "build": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "@livekit/agents": "^1.2.0",
+    "dotenv": "^18.0.10"
+  },
+  "devDependencies": {
+    "@types/node": "26.6.11",
+    "tsx": "^4.20.6",
+    "typescript": "7.0.2"
+  }
+}

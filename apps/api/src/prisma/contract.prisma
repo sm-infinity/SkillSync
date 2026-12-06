@@ -1,25 +1,933 @@
 // use prisma-8
 
+enum CareerStage {
+  @@type("pg/text@1")
+  STUDENT = "student"
+  RECENT_GRADUATE = "recent_graduate"
+  WORKING_PROFESSIONAL = "working_professional"
+  CAREER_SWITCHER = "career_switcher"
+}
+
+enum WorkMode {
+  @@type("pg/text@1")
+  REMOTE = "remote"
+  HYBRID = "hybrid"
+  ONSITE = "onsite"
+}
+
+enum EmploymentType {
+  @@type("pg/text@1")
+  FULL_TIME = "full_time"
+  PART_TIME = "part_time"
+  CONTRACT = "contract"
+  INTERNSHIP = "internship"
+  TEMPORARY = "temporary"
+}
+
+enum ProficiencyLevel {
+  @@type("pg/text@1")
+  BEGINNER = "beginner"
+  INTERMEDIATE = "intermediate"
+  ADVANCED = "advanced"
+  EXPERT = "expert"
+}
+
+enum SkillSource {
+  @@type("pg/text@1")
+  DECLARED = "declared"
+  EXTRACTED = "extracted"
+  ASSESSED = "assessed"
+  VERIFIED = "verified"
+}
+
+enum ProcessingStatus {
+  @@type("pg/text@1")
+  PENDING = "pending"
+  QUEUED = "queued"
+  PROCESSING = "processing"
+  COMPLETED = "completed"
+  FAILED = "failed"
+  CANCELLED = "cancelled"
+}
+
+enum ResumeStatus {
+  @@type("pg/text@1")
+  UPLOADED = "uploaded"
+  PROCESSING = "processing"
+  READY = "ready"
+  FAILED = "failed"
+  ARCHIVED = "archived"
+}
+
+enum WorkArrangement {
+  @@type("pg/text@1")
+  REMOTE = "remote"
+  HYBRID = "hybrid"
+  ONSITE = "onsite"
+  UNKNOWN = "unknown"
+}
+
+enum JobStatus {
+  @@type("pg/text@1")
+  ACTIVE = "active"
+  CLOSED = "closed"
+  EXPIRED = "expired"
+  UNVERIFIED = "unverified"
+}
+
+enum ApplicationStatus {
+  @@type("pg/text@1")
+  INTERESTED = "interested"
+  SAVED = "saved"
+  APPLIED = "applied"
+  ASSESSMENT = "assessment"
+  INTERVIEW = "interview"
+  OFFER = "offer"
+  REJECTED = "rejected"
+  WITHDRAWN = "withdrawn"
+}
+
+enum InterviewType {
+  @@type("pg/text@1")
+  BEHAVIORAL = "behavioral"
+  TECHNICAL = "technical"
+  SYSTEM_DESIGN = "system_design"
+  MIXED = "mixed"
+}
+
+enum InterviewStatus {
+  @@type("pg/text@1")
+  DRAFT = "draft"
+  READY = "ready"
+  IN_PROGRESS = "in_progress"
+  COMPLETED = "completed"
+  ABANDONED = "abandoned"
+  FAILED = "failed"
+}
+
+enum RoadmapStatus {
+  @@type("pg/text@1")
+  ACTIVE = "active"
+  COMPLETED = "completed"
+  ARCHIVED = "archived"
+}
+
+enum TaskStatus {
+  @@type("pg/text@1")
+  NOT_STARTED = "not_started"
+  IN_PROGRESS = "in_progress"
+  COMPLETED = "completed"
+  SKIPPED = "skipped"
+}
+
 model User {
-  id            Uuid                     @id @default(autoincrement())
-  name          String
-  email         String                  @unique
-  password      String
-  createdAt     DateTime                @default(now()) @onCreate(now())
-  updatedAt     temporal.UpdatedAt  
+  id             Uuid              @id @onCreate(uuid(7))
+  clerkUserId    String            @unique
+  email          String            @unique
+  createdAt      temporal.CreatedAt
+  updatedAt      temporal.UpdatedAt
+  profile        UserProfile?
+  preference     UserPreference?
+  education      Education[]
+  experience     Experience[]
+  projects       Project[]
+  socialLinks    SocialLink[]
+  consents       UserConsent[]
+  userSkills     UserSkill[]
+  assessments    SkillAssessment[]
+  resumes        Resume[]
+  savedJobs      SavedJob[]
+  matches        JobMatch[]
+  applications   Application[]
+  interviews     InterviewSession[]
+  roadmaps       Roadmap[]
+  notifications  Notification[]
+  auditLogs      AuditLog[]
+  embeddingRecords EmbeddingRecord[]
+
+  @@index([createdAt])
 }
 
-enum Profile {
-  Student
-  Recent graduate
-  Working professional
-  Career switcher
+model UserProfile {
+  id                  Uuid       @id @onCreate(uuid(7))
+  userId              Uuid       @unique
+  fullName            String?
+  phone               String?
+  location            String?
+  headline            String?
+  biography           String?
+  portfolioUrl        String?
+  githubUrl           String?
+  linkedinUrl         String?
+  careerStage         CareerStage?
+  experienceLevel     String?
+  profileCompletion   Int        @default(0)
+  onboardingCompleted Boolean    @default(false)
+  createdAt           temporal.CreatedAt
+  updatedAt           temporal.UpdatedAt
+  user                User       @relation(fields: [userId], references: [id], onDelete: Cascade)
 }
 
-model userAcademicDetails {
-  id                 Int           @id @default(autoincrement())
-  Carrier_Profile    Profile       @default(Profile)
-  Education          String?
-  Carrier_Goals      String?
+model UserPreference {
+  id                  Uuid            @id @onCreate(uuid(7))
+  userId              Uuid            @unique
+  preferredRoles      String[]        @default([])
+  preferredCountries  String[]        @default([])
+  preferredCities     String[]        @default([])
+  preferredWorkModes  WorkMode[]      @default([])
+  preferredEmployment EmploymentType[] @default([])
+  interestedSkills    String[]        @default([])
+  searchRegion        String?
+  createdAt           temporal.CreatedAt
+  updatedAt           temporal.UpdatedAt
+  user                User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
 
+model Education {
+  id             Uuid      @id @onCreate(uuid(7))
+  userId         Uuid
+  institution    String
+  degree         String?
+  fieldOfStudy   String?
+  location       String?
+  startDate      Date?
+  endDate        Date?
+  graduationYear Int?
+  grade          String?
+  isCurrent      Boolean   @default(false)
+  description    String?
+  createdAt      temporal.CreatedAt
+  updatedAt      temporal.UpdatedAt
+  user           User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, startDate])
+}
+
+model Experience {
+  id             Uuid      @id @onCreate(uuid(7))
+  userId         Uuid
+  company        String
+  title          String
+  location       String?
+  employmentType EmploymentType?
+  startDate      Date?
+  endDate        Date?
+  isCurrent      Boolean   @default(false)
+  description    String?
+  createdAt      temporal.CreatedAt
+  updatedAt      temporal.UpdatedAt
+  user           User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, startDate])
+}
+
+model Project {
+  id           Uuid      @id @onCreate(uuid(7))
+  userId       Uuid
+  name         String
+  description  String?
+  role         String?
+  projectUrl   String?
+  repositoryUrl String?
+  startDate    Date?
+  endDate      Date?
+  technologies String[]  @default([])
+  createdAt    temporal.CreatedAt
+  updatedAt    temporal.UpdatedAt
+  user         User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+}
+
+model SocialLink {
+  id        Uuid     @id @onCreate(uuid(7))
+  userId    Uuid
+  label     String
+  url       String
+  createdAt temporal.CreatedAt
+  updatedAt temporal.UpdatedAt
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, label])
+}
+
+model UserConsent {
+  id          Uuid      @id @onCreate(uuid(7))
+  userId      Uuid
+  purpose     String
+  granted     Boolean
+  policyVersion String
+  recordedAt  DateTime  @default(now())
+  withdrawnAt DateTime?
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, purpose, recordedAt])
+}
+
+model SkillCategory {
+  id          Uuid    @id @onCreate(uuid(7))
+  name        String  @unique
+  description String?
+  skills      Skill[]
+}
+
+model Skill {
+  id          Uuid              @id @onCreate(uuid(7))
+  name        String            @unique
+  normalized  String            @unique
+  description String?
+  categoryId  Uuid?
+  category    SkillCategory?    @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  aliases     SkillAlias[]
+  userSkills  UserSkill[]
+  assessments SkillAssessment[]
+  evidence    SkillEvidence[]
+  jobSkills   JobSkill[]
+  resumeSkills ResumeSkill[]
+
+  @@index([categoryId])
+}
+
+model SkillAlias {
+  id          Uuid   @id @onCreate(uuid(7))
+  skillId     Uuid
+  alias       String @unique
+  normalized  String @unique
+  skill       Skill  @relation(fields: [skillId], references: [id], onDelete: Cascade)
+
+  @@index([skillId])
+}
+
+model UserSkill {
+  id                Uuid             @id @onCreate(uuid(7))
+  userId            Uuid
+  skillId           Uuid
+  proficiency       ProficiencyLevel?
+  source            SkillSource
+  yearsExperience   Float?
+  isVerified        Boolean          @default(false)
+  lastAssessedAt    DateTime?
+  createdAt         temporal.CreatedAt
+  updatedAt         temporal.UpdatedAt
+  user              User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  skill             Skill            @relation(fields: [skillId], references: [id], onDelete: Restrict)
+
+  @@unique([userId, skillId, source])
+  @@index([userId, isVerified])
+}
+
+model SkillAssessment {
+  id            Uuid             @id @onCreate(uuid(7))
+  userId        Uuid
+  skillId       Uuid?
+  score         Float?
+  proficiency   ProficiencyLevel?
+  source        String
+  evidence      String?
+  assessedAt    DateTime         @default(now())
+  user          User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  skill         Skill?           @relation(fields: [skillId], references: [id], onDelete: SetNull)
+
+  @@index([userId, assessedAt])
+}
+
+model SkillEvidence {
+  id             Uuid        @id @onCreate(uuid(7))
+  skillId        Uuid
+  sourceType     String
+  sourceId       Uuid?
+  excerpt        String?
+  confidence     Float?
+  provenance     Json(storage: jsonb)?
+  createdAt      temporal.CreatedAt
+  skill          Skill       @relation(fields: [skillId], references: [id], onDelete: Cascade)
+
+  @@index([skillId, sourceType])
+}
+
+model Resume {
+  id                Uuid            @id @onCreate(uuid(7))
+  userId            Uuid
+  title             String
+  status            ResumeStatus    @default(UPLOADED)
+  currentVersionId  Uuid?           @unique
+  createdAt         temporal.CreatedAt
+  updatedAt         temporal.UpdatedAt
+  deletedAt         DateTime?
+  user              User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  currentVersion    ResumeVersion?  @relation("CurrentResumeVersion", fields: [currentVersionId], references: [id], onDelete: SetNull)
+  versions          ResumeVersion[] @relation("ResumeVersions")
+  processingJobs    ResumeProcessingJob[]
+
+  @@index([userId, updatedAt])
+}
+
+model ResumeVersion {
+  id             Uuid             @id @onCreate(uuid(7))
+  resumeId       Uuid
+  version        Int
+  objectKey      String            @unique
+  originalName   String
+  mimeType       String
+  fileSize       BigInt
+  checksum       String?
+  uploadedAt     DateTime          @default(now())
+  processingStatus ProcessingStatus @default(PENDING)
+  extractedTextKey String?
+  corrections    Json(storage: jsonb)?
+  resume         Resume            @relation("ResumeVersions", fields: [resumeId], references: [id], onDelete: Cascade)
+  currentFor     Resume?           @relation("CurrentResumeVersion")
+  sections       ResumeSection[]
+  entities       ResumeExtractedEntity[]
+  analyses       ResumeAnalysis[]
+  resumeSkills   ResumeSkill[]
+  processingJobs ResumeProcessingJob[]
+
+  @@unique([resumeId, version])
+  @@index([resumeId, uploadedAt])
+}
+
+model ResumeProcessingJob {
+  id             Uuid            @id @onCreate(uuid(7))
+  resumeId       Uuid
+  versionId      Uuid
+  status         ProcessingStatus @default(PENDING)
+  queueJobId     String?          @unique
+  attempts       Int              @default(0)
+  errorCode      String?
+  errorMessage   String?
+  startedAt      DateTime?
+  completedAt    DateTime?
+  createdAt      temporal.CreatedAt
+  resume         Resume           @relation(fields: [resumeId], references: [id], onDelete: Cascade)
+  version        ResumeVersion    @relation(fields: [versionId], references: [id], onDelete: Cascade)
+
+  @@index([resumeId, createdAt])
+  @@index([status, createdAt])
+}
+
+model ResumeSection {
+  id             Uuid          @id @onCreate(uuid(7))
+  versionId      Uuid
+  sectionType    String
+  content        String
+  pageNumber     Int?
+  sortOrder      Int            @default(0)
+  provenance     Json(storage: jsonb)?
+  version        ResumeVersion  @relation(fields: [versionId], references: [id], onDelete: Cascade)
+
+  @@index([versionId, sortOrder])
+}
+
+model ResumeExtractedEntity {
+  id          Uuid          @id @onCreate(uuid(7))
+  versionId   Uuid
+  entityType  String
+  value       String
+  confidence  Float?
+  verified    Boolean       @default(false)
+  provenance  Json(storage: jsonb)?
+  version     ResumeVersion @relation(fields: [versionId], references: [id], onDelete: Cascade)
+
+  @@index([versionId, entityType])
+}
+
+model ResumeAnalysis {
+  id              Uuid          @id @onCreate(uuid(7))
+  versionId       Uuid
+  analysisVersion String
+  modelProvider   String?
+  modelName       String?
+  overallScore    Float?
+  result          Json(storage: jsonb)
+  createdAt       temporal.CreatedAt
+  version         ResumeVersion @relation(fields: [versionId], references: [id], onDelete: Cascade)
+
+  @@unique([versionId, analysisVersion])
+  @@index([versionId, createdAt])
+}
+
+model ResumeSkill {
+  id          Uuid          @id @onCreate(uuid(7))
+  versionId   Uuid
+  skillId     Uuid
+  evidence    String?
+  confidence  Float?
+  version     ResumeVersion @relation(fields: [versionId], references: [id], onDelete: Cascade)
+  skill       Skill         @relation(fields: [skillId], references: [id], onDelete: Restrict)
+
+  @@unique([versionId, skillId])
+}
+
+model Company {
+  id          Uuid   @id @onCreate(uuid(7))
+  name        String
+  normalized  String @unique
+  websiteUrl  String?
+  logoUrl     String?
+  description String?
+  jobs        Job[]
+}
+
+model JobSource {
+  id          Uuid      @id @onCreate(uuid(7))
+  name        String    @unique
+  kind        String
+  baseUrl     String?
+  termsUrl    String?
+  isEnabled   Boolean   @default(false)
+  createdAt   temporal.CreatedAt
+  updatedAt   temporal.UpdatedAt
+  jobs        Job[]
+  ingestions  JobSourceIngestion[]
+  runs        JobIngestionRun[]
+}
+
+model JobSourceIngestion {
+  id             Uuid       @id @onCreate(uuid(7))
+  sourceId       Uuid
+  externalId     String
+  externalUrl    String?
+  contentHash    String?
+  firstSeenAt    DateTime   @default(now())
+  lastSeenAt     DateTime   @default(now())
+  source         JobSource  @relation(fields: [sourceId], references: [id], onDelete: Cascade)
+  job            Job?       @relation(fields: [jobId], references: [id], onDelete: SetNull)
+  jobId          Uuid?
+
+  @@unique([sourceId, externalId])
+  @@index([jobId])
+}
+
+model JobIngestionRun {
+  id           Uuid            @id @onCreate(uuid(7))
+  sourceId     Uuid
+  status       ProcessingStatus @default(PENDING)
+  startedAt    DateTime?
+  completedAt  DateTime?
+  fetchedCount Int             @default(0)
+  error        String?
+  metadata     Json(storage: jsonb)?
+  createdAt    temporal.CreatedAt
+  source       JobSource       @relation(fields: [sourceId], references: [id], onDelete: Cascade)
+
+  @@index([sourceId, createdAt])
+}
+
+model Job {
+  id                Uuid              @id @onCreate(uuid(7))
+  companyId         Uuid?
+  sourceId          Uuid
+  sourceExternalId  String?
+  title             String
+  description       String
+  location          String?
+  country           String?
+  arrangement       WorkArrangement  @default(UNKNOWN)
+  employmentType    EmploymentType?
+  seniority         String?
+  minExperience     Float?
+  maxExperience     Float?
+  salaryMin         Decimal?
+  salaryMax         Decimal?
+  salaryCurrency    String?
+  applicationUrl    String
+  publishedAt       DateTime?
+  lastVerifiedAt    DateTime?
+  expiresAt         DateTime?
+  status            JobStatus        @default(UNVERIFIED)
+  descriptionHash   String?
+  createdAt         temporal.CreatedAt
+  updatedAt         temporal.UpdatedAt
+  company           Company?         @relation(fields: [companyId], references: [id], onDelete: SetNull)
+  source            JobSource        @relation(fields: [sourceId], references: [id], onDelete: Restrict)
+  sourceIngestions  JobSourceIngestion[]
+  skills            JobSkill[]
+  locations         JobLocation[]
+  matches           JobMatch[]
+  savedBy           SavedJob[]
+  applications      Application[]
+  interviews        InterviewSession[]
+  roadmapReferences RoadmapRecommendation[]
+
+  @@unique([sourceId, sourceExternalId])
+  @@index([status, publishedAt])
+  @@index([companyId])
+  @@index([location, arrangement])
+}
+
+model JobSkill {
+  id          Uuid    @id @onCreate(uuid(7))
+  jobId       Uuid
+  skillId     Uuid
+  isRequired  Boolean @default(true)
+  importance  Float?
+  job         Job     @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  skill       Skill   @relation(fields: [skillId], references: [id], onDelete: Restrict)
+
+  @@unique([jobId, skillId])
+}
+
+model JobLocation {
+  id         Uuid   @id @onCreate(uuid(7))
+  jobId      Uuid
+  country    String?
+  city       String?
+  region     String?
+  isRemote   Boolean @default(false)
+  job        Job    @relation(fields: [jobId], references: [id], onDelete: Cascade)
+
+  @@index([country, city])
+}
+
+model JobMatch {
+  id                  Uuid     @id @onCreate(uuid(7))
+  userId              Uuid
+  jobId               Uuid
+  algorithmVersion    String
+  totalScore          Float
+  componentScores     Json(storage: jsonb)
+  computedAt          DateTime @default(now())
+  user                User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  job                 Job      @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  explanation         MatchExplanation?
+
+  @@unique([userId, jobId, algorithmVersion])
+  @@index([userId, totalScore])
+}
+
+model MatchExplanation {
+  id             Uuid     @id @onCreate(uuid(7))
+  matchId        Uuid     @unique
+  matchedSkills  String[] @default([])
+  missingSkills  String[] @default([])
+  experienceFit  Float?
+  locationFit    Float?
+  explanation    String
+  evidence       Json(storage: jsonb)?
+  match          JobMatch @relation(fields: [matchId], references: [id], onDelete: Cascade)
+}
+
+model SavedJob {
+  id        Uuid     @id @onCreate(uuid(7))
+  userId    Uuid
+  jobId     Uuid
+  createdAt temporal.CreatedAt
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  job       Job      @relation(fields: [jobId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, jobId])
+  @@index([userId, createdAt])
+}
+
+model Application {
+  id             Uuid              @id @onCreate(uuid(7))
+  userId         Uuid
+  jobId          Uuid?
+  companyName    String
+  jobTitle       String
+  applicationUrl String?
+  status         ApplicationStatus @default(INTERESTED)
+  appliedAt      DateTime?
+  nextStepAt     DateTime?
+  createdAt      temporal.CreatedAt
+  updatedAt      temporal.UpdatedAt
+  user           User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  job            Job?              @relation(fields: [jobId], references: [id], onDelete: SetNull)
+  events         ApplicationEvent[]
+  notes          ApplicationNote[]
+
+  @@index([userId, status, updatedAt])
+}
+
+model ApplicationEvent {
+  id            Uuid              @id @onCreate(uuid(7))
+  applicationId Uuid
+  fromStatus    ApplicationStatus?
+  toStatus      ApplicationStatus
+  note          String?
+  occurredAt    DateTime          @default(now())
+  application   Application       @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+
+  @@index([applicationId, occurredAt])
+}
+
+model ApplicationNote {
+  id            Uuid        @id @onCreate(uuid(7))
+  applicationId Uuid
+  body          String
+  createdAt     temporal.CreatedAt
+  updatedAt     temporal.UpdatedAt
+  application   Application @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+
+  @@index([applicationId, createdAt])
+}
+
+model InterviewSession {
+  id                 Uuid            @id @onCreate(uuid(7))
+  userId             Uuid
+  jobId              Uuid?
+  targetRole         String
+  type               InterviewType
+  difficulty         String
+  status             InterviewStatus @default(DRAFT)
+  livekitRoom        String?         @unique
+  rubricVersion      String?
+  consentRecordedAt  DateTime?
+  startedAt          DateTime?
+  endedAt            DateTime?
+  createdAt          temporal.CreatedAt
+  updatedAt          temporal.UpdatedAt
+  configuration      InterviewConfiguration?
+  user               User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  job                Job?            @relation(fields: [jobId], references: [id], onDelete: SetNull)
+  questions          InterviewQuestion[]
+  transcripts        InterviewTranscript[]
+  evaluations        InterviewEvaluation[]
+  report             InterviewReport?
+
+  @@index([userId, createdAt])
+}
+
+model InterviewConfiguration {
+  id             Uuid            @id @onCreate(uuid(7))
+  sessionId      Uuid            @unique
+  questionCount  Int
+  timeLimit      Int?
+  focusAreas     String[]        @default([])
+  settings       Json(storage: jsonb)?
+  session        InterviewSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+}
+
+model InterviewQuestion {
+  id            Uuid            @id @onCreate(uuid(7))
+  sessionId     Uuid
+  sequence      Int
+  prompt        String
+  category      String?
+  competency    String?
+  createdAt     temporal.CreatedAt
+  session       InterviewSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  responses     InterviewResponse[]
+
+  @@unique([sessionId, sequence])
+}
+
+model InterviewResponse {
+  id            Uuid             @id @onCreate(uuid(7))
+  questionId    Uuid
+  answerText    String?
+  durationSec   Int?
+  submittedAt   DateTime          @default(now())
+  question      InterviewQuestion @relation(fields: [questionId], references: [id], onDelete: Cascade)
+
+  @@index([questionId, submittedAt])
+}
+
+model InterviewTranscript {
+  id            Uuid            @id @onCreate(uuid(7))
+  sessionId     Uuid
+  speaker       String
+  content       String
+  sequence      Int
+  occurredAt    DateTime        @default(now())
+  session       InterviewSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+
+  @@unique([sessionId, sequence])
+}
+
+model InterviewEvaluation {
+  id            Uuid            @id @onCreate(uuid(7))
+  sessionId     Uuid
+  dimension     String
+  score         Float
+  rationale     String
+  evidence      String[]        @default([])
+  rubricVersion String
+  createdAt     temporal.CreatedAt
+  session       InterviewSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+
+  @@unique([sessionId, dimension, rubricVersion])
+}
+
+model InterviewReport {
+  id             Uuid             @id @onCreate(uuid(7))
+  sessionId      Uuid             @unique
+  overallScore   Float?
+  summary        String
+  strengths      String[]         @default([])
+  improvements   String[]         @default([])
+  result         Json(storage: jsonb)
+  createdAt      temporal.CreatedAt
+  session        InterviewSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+}
+
+model Roadmap {
+  id                Uuid          @id @onCreate(uuid(7))
+  userId            Uuid
+  title             String
+  targetRole        String
+  version           Int
+  status            RoadmapStatus @default(ACTIVE)
+  sourceSnapshot    Json(storage: jsonb)?
+  algorithmVersion  String?
+  createdAt         temporal.CreatedAt
+  updatedAt         temporal.UpdatedAt
+  user              User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  milestones        RoadmapMilestone[]
+  recommendations   RoadmapRecommendation[]
+
+  @@unique([userId, version])
+  @@index([userId, status])
+}
+
+model RoadmapMilestone {
+  id          Uuid      @id @onCreate(uuid(7))
+  roadmapId   Uuid
+  title       String
+  description String?
+  dueDate     Date?
+  sortOrder   Int       @default(0)
+  roadmap     Roadmap   @relation(fields: [roadmapId], references: [id], onDelete: Cascade)
+  tasks       RoadmapTask[]
+
+  @@index([roadmapId, sortOrder])
+}
+
+model RoadmapTask {
+  id           Uuid             @id @onCreate(uuid(7))
+  milestoneId  Uuid
+  title        String
+  description  String?
+  resourceUrl  String?
+  estimatedHours Float?
+  sortOrder    Int              @default(0)
+  milestone    RoadmapMilestone @relation(fields: [milestoneId], references: [id], onDelete: Cascade)
+  progress     TaskProgress?
+}
+
+model TaskProgress {
+  id          Uuid      @id @onCreate(uuid(7))
+  taskId      Uuid      @unique
+  status      TaskStatus @default(NOT_STARTED)
+  completedAt DateTime?
+  notes       String?
+  updatedAt   temporal.UpdatedAt
+  task        RoadmapTask @relation(fields: [taskId], references: [id], onDelete: Cascade)
+}
+
+model RoadmapRecommendation {
+  id          Uuid     @id @onCreate(uuid(7))
+  roadmapId   Uuid
+  jobId       Uuid?
+  reason      String
+  metadata    Json(storage: jsonb)?
+  createdAt   temporal.CreatedAt
+  roadmap     Roadmap  @relation(fields: [roadmapId], references: [id], onDelete: Cascade)
+  job         Job?     @relation(fields: [jobId], references: [id], onDelete: SetNull)
+}
+
+model LLMRequest {
+  id              Uuid       @id @onCreate(uuid(7))
+  feature         String
+  provider        String
+  model           String
+  status          ProcessingStatus
+  promptVersion   String?
+  inputTokens     Int?
+  outputTokens    Int?
+  latencyMs       Int?
+  errorCode       String?
+  metadata        Json(storage: jsonb)?
+  createdAt       temporal.CreatedAt
+  usage           AIUsageRecord?
+
+  @@index([feature, createdAt])
+  @@index([provider, model, createdAt])
+}
+
+model AIUsageRecord {
+  id             Uuid      @id @onCreate(uuid(7))
+  requestId      Uuid      @unique
+  provider       String
+  model          String
+  inputTokens    Int       @default(0)
+  outputTokens   Int       @default(0)
+  costMicros     BigInt?
+  recordedAt     DateTime  @default(now())
+  request        LLMRequest @relation(fields: [requestId], references: [id], onDelete: Cascade)
+
+  @@index([provider, recordedAt])
+}
+
+model EmbeddingRecord {
+  id           Uuid      @id @onCreate(uuid(7))
+  userId       Uuid?
+  sourceType   String
+  sourceId     Uuid
+  model        String
+  dimensions   Int
+  contentHash  String
+  vector       Raw(sql`vector(1536)`)?
+  createdAt    temporal.CreatedAt
+  user         User?     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([sourceType, sourceId, model])
+  @@index([userId, createdAt])
+}
+
+model ModelConfiguration {
+  id             Uuid     @id @onCreate(uuid(7))
+  feature        String   @unique
+  provider       String
+  model          String
+  capabilities   String[] @default([])
+  parameters     Json(storage: jsonb)?
+  isEnabled      Boolean  @default(true)
+  updatedAt      temporal.UpdatedAt
+}
+
+model ProcessingJob {
+  id            Uuid            @id @onCreate(uuid(7))
+  queue         String
+  queueJobId    String?         @unique
+  jobType       String
+  status        ProcessingStatus @default(PENDING)
+  attempts      Int             @default(0)
+  errorCode     String?
+  errorMessage  String?
+  startedAt     DateTime?
+  completedAt   DateTime?
+  createdAt     temporal.CreatedAt
+
+  @@index([queue, status, createdAt])
+}
+
+model AuditLog {
+  id          Uuid      @id @onCreate(uuid(7))
+  userId      Uuid?
+  action      String
+  resource    String
+  resourceId  Uuid?
+  ipAddress   String?
+  metadata    Json(storage: jsonb)?
+  createdAt   DateTime  @default(now())
+  user        User?     @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([userId, createdAt])
+  @@index([resource, resourceId])
+}
+
+model Notification {
+  id          Uuid      @id @onCreate(uuid(7))
+  userId      Uuid
+  type        String
+  title       String
+  body        String
+  readAt      DateTime?
+  metadata    Json(storage: jsonb)?
+  createdAt   temporal.CreatedAt
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, readAt, createdAt])
 }

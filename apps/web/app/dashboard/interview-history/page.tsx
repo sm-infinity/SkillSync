@@ -1,11 +1,5 @@
-import DashboardFeaturePlaceholder from "../../../components/dashboard/DashboardFeaturePlaceholder";
+import AIInterviewCenter from "../../../components/dashboard/AIInterviewCenter";
 
 export default function InterviewHistoryPage() {
-  return (
-    <DashboardFeaturePlaceholder
-      title="Interview History"
-      description="Review your previous practice sessions and track your progress."
-      activeItem="interview-history"
-    />
-  );
+  return <AIInterviewCenter mode="history" />;
 }

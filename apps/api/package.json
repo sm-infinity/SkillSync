@@ -1,28 +1,46 @@
 {
   "name": "api",
-  "module": "index.ts",
   "type": "module",
   "private": true,
   "devDependencies": {
+    "@prisma/prisma7": "7.10.1",
     "@types/bun": "latest",
+    "@types/express": "^5.0.6",
     "@types/node": "^26.6.11"
   },
   "peerDependencies": {
-    "typescript": "^5"
+    "typescript": "^7"
   },
   "dependencies": {
-    "@prisma/orm-family-sql": "8.0.0-rc.28",
-    "@prisma/orm-framework": "8.0.0-rc.28",
-    "@prisma/orm-postgres": "8.0.0-rc.28",
-    "@prisma/orm-target-postgres": "8.0.0-rc.28",
-    "@prisma/orm-toolchain": "8.0.0-rc.28",
+    "@anthropic-ai/sdk": "^1.17.0",
+    "@aws-sdk/client-s3": "^3.1185.0",
+    "@aws-sdk/s3-request-presigner": "^3.1185.0",
+    "@clerk/express": "^2.1.103",
+    "@google/genai": "^3.7.0",
+    "@openrouter/sdk": "^1.5.184",
+    "@prisma/adapter-pg": "7.10.1",
+    "@prisma/client": "7.10.1",
+    "@sentry/node": "^11.23.0",
     "@types/pg": "^8.20.0",
+    "bullmq": "^6.7.10",
     "dotenv": "^18.0.10",
+    "express": "^5",
+    "helmet": "^8.3.0",
+    "ioredis": "^6.1.1",
+    "livekit-server-sdk": "^2.20.1",
+    "openai": "^7.71.0",
     "pg": "^8.23.1",
-    "prisma": "^8.0.0-rc.40",
-    "temporal-polyfill": "^1.0.8"
+    "temporal-polyfill": "^1.0.8",
+    "zod": "^4"
   },
   "scripts": {
-    "contract:emit": "prisma contract emit"
+    "build": "prisma7 generate && tsc -p tsconfig.build.json",
+    "check-types": "prisma7 generate && tsc --noEmit -p tsconfig.json",
+    "prisma7:generate": "prisma7 generate",
+    "seed:skills": "bun src/scripts/seed-skills.ts",
+    "dev": "bun --watch src/server.ts",
+    "worker:resume": "bun --watch src/workers/resumes.ts",
+    "worker:jobs": "bun --watch src/workers/jobs.ts",
+    "start": "node dist/src/server.js"
   }
 }
