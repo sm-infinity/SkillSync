@@ -38,7 +38,46 @@ export default function DetailsPage() {
   useEffect(() => {
     const saved = onboardingQuery.data;
     if (!saved) return;
-    setDraft({ profile: saved.profile ?? undefined, preferences: saved.preference ?? undefined, education: saved.education?.[0] ?? undefined });
+    // API records contain database metadata that the strict onboarding request
+    // schema must never receive back (id, userId, timestamps, completion flags).
+    const profile = saved.profile;
+    const preference = saved.preference;
+    const education = saved.education?.[0];
+    setDraft({
+      profile: profile ? {
+        fullName: profile.fullName,
+        phone: profile.phone,
+        location: profile.location,
+        headline: profile.headline,
+        biography: profile.biography,
+        portfolioUrl: profile.portfolioUrl,
+        githubUrl: profile.githubUrl,
+        linkedinUrl: profile.linkedinUrl,
+        careerStage: profile.careerStage,
+        experienceLevel: profile.experienceLevel,
+      } : undefined,
+      preferences: preference ? {
+        preferredRoles: preference.preferredRoles,
+        preferredCountries: preference.preferredCountries,
+        preferredCities: preference.preferredCities,
+        preferredWorkModes: preference.preferredWorkModes,
+        preferredEmployment: preference.preferredEmployment,
+        interestedSkills: preference.interestedSkills,
+        searchRegion: preference.searchRegion,
+      } : undefined,
+      education: education ? {
+        institution: education.institution,
+        degree: education.degree,
+        fieldOfStudy: education.fieldOfStudy,
+        location: education.location,
+        startDate: education.startDate,
+        endDate: education.endDate,
+        graduationYear: education.graduationYear,
+        grade: education.grade,
+        isCurrent: education.isCurrent,
+        description: education.description,
+      } : undefined,
+    });
     if (saved.completed) router.replace("/dashboard");
   }, [onboardingQuery.data, router]);
   const ActiveStep = onboardingSteps[activeStep];

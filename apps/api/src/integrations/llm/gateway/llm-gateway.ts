@@ -20,14 +20,16 @@ function isTransient(error: unknown): boolean {
   return status === null || status === 408 || status === 409 || status === 429 || status >= 500;
 }
 
-function normalizeProviderError(error: unknown, feature: LlmFeature, timeoutMs: number): HttpError {
+function normalizeProviderError(error: unknown, feature: LlmFeature, timeoutMs: number, provider: LlmProvider, model: string): HttpError {
   if (error instanceof HttpError) return error;
   if (error instanceof Error && /timeout/i.test(error.name)) {
     return new HttpError(504, 'AI_PROVIDER_TIMEOUT', `The ${feature.replaceAll('_', ' ')} request timed out after ${timeoutMs / 1000} seconds`);
   }
   const status = statusCode(error);
   if (status === 429) return new HttpError(503, 'AI_RATE_LIMITED', 'The AI provider is rate limited; please retry shortly');
-  if (status !== null) return new HttpError(502, 'AI_PROVIDER_ERROR', 'The AI provider could not complete the request');
+  if (status === 401 || status === 403) return new HttpError(502, 'AI_PROVIDER_AUTH_ERROR', `${provider} rejected the configured credentials or model access (HTTP ${status})`);
+  if (status === 400) return new HttpError(502, 'AI_PROVIDER_BAD_REQUEST', `${provider} rejected the ${model} structured request (HTTP 400). Check the model access and structured-output configuration.`);
+  if (status !== null) return new HttpError(502, 'AI_PROVIDER_ERROR', `${provider} could not complete the request (HTTP ${status})`);
   return new HttpError(502, 'AI_PROVIDER_UNAVAILABLE', 'The AI provider is temporarily unavailable');
 }
 
@@ -69,6 +71,8 @@ export async function generateStructured(request: StructuredGenerationRequest): 
   const startedAt = Date.now();
   const deadline = startedAt + request.timeoutMs;
   let lastError: unknown;
+  let lastProvider = primary.provider;
+  let lastModel = primary.model;
 
   providerLoop: for (const providerName of providers) {
     if (Date.now() + 1_000 >= deadline) break;
@@ -102,6 +106,17 @@ export async function generateStructured(request: StructuredGenerationRequest): 
         };
       } catch (error) {
         lastError = error;
+        lastProvider = providerName;
+        lastModel = model;
+        const status = statusCode(error);
+        console.warn('[llm] provider attempt failed', {
+          feature: request.feature,
+          provider: providerName,
+          model,
+          status,
+          errorType: error instanceof Error ? error.name : 'UnknownError',
+          errorCode: error && typeof error === 'object' && 'code' in error && typeof error.code === 'string' ? error.code : undefined,
+        });
         if (error instanceof HttpError && error.code === 'AI_INVALID_RESPONSE') break;
         if (!isTransient(error) || attempt >= RETRIES) break;
         const backoff = 250 * 2 ** attempt + Math.floor(Math.random() * 100);
@@ -111,5 +126,5 @@ export async function generateStructured(request: StructuredGenerationRequest): 
     }
   }
 
-  throw normalizeProviderError(lastError, request.feature, request.timeoutMs);
+  throw normalizeProviderError(lastError, request.feature, request.timeoutMs, lastProvider, lastModel);
 }

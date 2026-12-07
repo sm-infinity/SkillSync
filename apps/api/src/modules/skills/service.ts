@@ -56,9 +56,10 @@ export async function replaceDeclaredSkills(userId: string, requested: DeclaredS
 export async function getSkillGaps(userId: string, targetRole?: string) {
   const role = targetRole?.trim();
   if (!role) throw new HttpError(400, 'TARGET_ROLE_REQUIRED', 'Enter a target role to compare skill requirements');
-  const [jobs, userSkills] = await Promise.all([
+  const [jobs, userSkills, catalogue] = await Promise.all([
     db.orm.public.Job.where({ status: 'active' }).all(),
     db.orm.public.UserSkill.where({ userId }).all(),
+    db.orm.public.Skill.all(),
   ]);
   const matchingJobs = jobs.filter((job) => job.title.toLocaleLowerCase().includes(role.toLocaleLowerCase()))
     .filter((job) => !job.expiresAt || job.expiresAt.getTime() > Date.now())
@@ -66,25 +67,35 @@ export async function getSkillGaps(userId: string, targetRole?: string) {
   const ownedSkillIds = new Set(userSkills.map((item) => item.skillId));
   const sources = await Promise.all(matchingJobs.map(async (job) => {
     const requirements = await db.orm.public.JobSkill.where({ jobId: job.id }).all();
-    const required = await Promise.all(requirements.map(async (requirement) => ({
+    const structured = await Promise.all(requirements.map(async (requirement) => ({
       skill: await db.orm.public.Skill.where({ id: requirement.skillId }).first(),
-      required: requirement.isRequired,
       importance: requirement.importance,
+      source: 'structured' as const,
     })));
+    const mentioned = structured.length ? [] : (() => {
+      const description = ` ${job.description.normalize('NFKC').toLocaleLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim().replace(/\s+/g, ' ')} `;
+      return catalogue.filter((skill) => {
+        const phrase = (skill.normalized || skill.name).normalize('NFKC').toLocaleLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim().replace(/\s+/g, ' ');
+        return phrase.length > 2 && description.includes(` ${phrase} `);
+      }).map((skill) => ({ skill, importance: null, source: 'mentioned' as const }));
+    })();
+    const evidence = structured.length ? structured : mentioned;
     return {
       jobId: job.id,
       title: job.title,
-      requiredSkills: required.filter((item) => item.required && item.skill).map((item) => ({
+      skills: evidence.filter((item) => item.skill).map((item) => ({
         id: item.skill!.id, name: item.skill!.name, importance: item.importance,
-        matched: ownedSkillIds.has(item.skill!.id),
+        matched: ownedSkillIds.has(item.skill!.id), source: item.source,
       })),
     };
   }));
-  const unique = new Map<string, { id: string; name: string; importance: number | null; matched: boolean; jobs: number }>();
-  for (const job of sources) for (const skill of job.requiredSkills) {
+  const unique = new Map<string, { id: string; name: string; importance: number | null; matched: boolean; jobs: number; source: 'structured' | 'mentioned' }>();
+  for (const job of sources) for (const skill of job.skills) {
     const current = unique.get(skill.id);
-    if (current) current.jobs += 1;
-    else unique.set(skill.id, { ...skill, jobs: 1 });
+    if (current) {
+      current.jobs += 1;
+      if (skill.source === 'structured') current.source = 'structured';
+    } else unique.set(skill.id, { ...skill, jobs: 1 });
   }
   const requirements = [...unique.values()].sort((a, b) => Number(b.matched) - Number(a.matched) || b.jobs - a.jobs || a.name.localeCompare(b.name));
   const matchedCount = requirements.filter((item) => item.matched).length;
@@ -98,7 +109,7 @@ export async function getSkillGaps(userId: string, targetRole?: string) {
     message: sources.length === 0
       ? 'No active verified job listings match this role yet.'
       : requirements.length === 0
-        ? 'Matching jobs do not have structured skill requirements yet.'
+        ? 'No catalogue skills were found in the matching listings yet.'
         : null,
   };
 }
