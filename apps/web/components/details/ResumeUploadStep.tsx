@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef, useState, type ChangeEvent, type DragEvent } from "react";
+import { useApi } from "../../lib/api";
 import OnboardingHeader from "./OnboardingHeader";
 import OnboardingSidebar from "./OnboardingSidebar";
 import type { OnboardingStepProps } from "./types";
@@ -24,6 +25,8 @@ export default function ResumeUploadStep({
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [error, setError] = useState("");
   const [isDragging, setIsDragging] = useState(false);
+  const [isUploading, setIsUploading] = useState(false);
+  const api = useApi();
 
   const chooseFile = (file: File | undefined) => {
     if (!file) {
@@ -53,6 +56,35 @@ export default function ResumeUploadStep({
     event.preventDefault();
     setIsDragging(false);
     chooseFile(event.dataTransfer.files[0]);
+  };
+
+  const handleContinue = async () => {
+    if (!selectedFile) {
+      onContinue();
+      return;
+    }
+    const mimeType = selectedFile.type || (selectedFile.name.toLowerCase().endsWith(".pdf")
+      ? "application/pdf"
+      : "application/vnd.openxmlformats-officedocument.wordprocessingml.document");
+    setIsUploading(true);
+    setError("");
+    try {
+      const upload = await api<{ resumeId: string; versionId: string; uploadUrl: string; headers: Record<string, string> }>("/api/v1/resumes/upload-url", {
+        method: "POST",
+        body: JSON.stringify({ fileName: selectedFile.name, mimeType, fileSize: selectedFile.size }),
+      });
+      const uploaded = await fetch(upload.uploadUrl, { method: "PUT", headers: upload.headers, body: selectedFile });
+      if (!uploaded.ok) throw new Error("Resume upload failed");
+      await api("/api/v1/resumes/confirm-upload", {
+        method: "POST",
+        body: JSON.stringify({ resumeId: upload.resumeId, versionId: upload.versionId }),
+      });
+      onContinue();
+    } catch {
+      setError("We couldn’t upload your resume. Check the storage setup and try again, or remove the file to continue without uploading.");
+    } finally {
+      setIsUploading(false);
+    }
   };
 
   return (
@@ -205,8 +237,7 @@ export default function ResumeUploadStep({
                             {selectedFile.name}
                           </span>
                           <span className="mt-1 block text-[10px] text-[#64748B]">
-                            {formatFileSize(selectedFile.size)} · Ready to
-                            continue
+                            {formatFileSize(selectedFile.size)} · Ready to upload securely
                           </span>
                         </span>
                       </div>
@@ -301,10 +332,11 @@ export default function ResumeUploadStep({
                 </button>
                 <button
                   type="button"
-                  onClick={onContinue}
+                  onClick={() => void handleContinue()}
+                  disabled={isUploading}
                   className="inline-flex h-11 items-center justify-center gap-2 rounded-lg bg-[#4F46E5] px-5 text-xs font-semibold text-white shadow-[0_8px_20px_rgba(79,70,229,0.2)] transition-all hover:-translate-y-0.5 hover:bg-[#4338CA] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#4F46E5]"
                 >
-                  Continue
+                  {isUploading ? "Uploading…" : "Continue"}
                   <svg
                     aria-hidden="true"
                     className="h-4 w-4"

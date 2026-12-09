@@ -61,23 +61,23 @@ export default function JobPreferencesStep({
   onBack,
   onContinue,
   onSkip,
+  draft,
 }: OnboardingStepProps) {
-  const [region, setRegion] = useState<SearchRegion>("India");
-  const [countries, setCountries] = useState<string[]>(["India"]);
-  const [cities, setCities] = useState("Bengaluru, Hyderabad, Pune");
-  const [workModes, setWorkModes] = useState<string[]>(["Remote", "Hybrid"]);
-  const [employmentTypes, setEmploymentTypes] = useState<string[]>([
-    "Full-time",
-  ]);
-  const countryOptions =
-    region === "India"
-      ? ["India"]
-      : ["United States", "Canada", "United Kingdom", "Germany", "Singapore"];
+  const [region, setRegion] = useState<SearchRegion | null>(draft?.preferences?.searchRegion === "International" ? "International" : draft?.preferences?.searchRegion === "India" ? "India" : null);
+  const [countries, setCountries] = useState<string[]>(draft?.preferences?.preferredCountries ?? []);
+  const [cities, setCities] = useState(draft?.preferences?.preferredCities?.join(", ") ?? "");
+  const [workModes, setWorkModes] = useState<string[]>((draft?.preferences?.preferredWorkModes ?? []).map((mode) => ({ remote: "Remote", hybrid: "Hybrid", onsite: "On-site" } as const)[mode]));
+  const [employmentTypes, setEmploymentTypes] = useState<string[]>((draft?.preferences?.preferredEmployment ?? []).map((type) => ({ full_time: "Full-time", part_time: "Part-time", contract: "Contract", internship: "Internship", temporary: "Temporary" } as const)[type]));
+  const countryOptions = region === "India"
+    ? ["India"]
+    : region === "International"
+      ? ["United States", "Canada", "United Kingdom", "Germany", "Singapore"]
+      : [];
 
   const selectRegion = (nextRegion: SearchRegion) => {
     setRegion(nextRegion);
     setCountries(nextRegion === "India" ? ["India"] : []);
-    setCities(nextRegion === "India" ? "Bengaluru, Hyderabad, Pune" : "");
+    setCities("");
   };
 
   return (
@@ -294,7 +294,13 @@ export default function JobPreferencesStep({
                 </button>
                 <button
                   type="button"
-                  onClick={onContinue}
+                  onClick={() => onContinue({ preferences: {
+                    searchRegion: region,
+                    preferredCountries: countries,
+                    preferredCities: cities.split(",").map((city) => city.trim()).filter(Boolean),
+                    preferredWorkModes: workModes.map((mode) => ({ Remote: "remote", Hybrid: "hybrid", "On-site": "onsite" } as Record<string, "remote" | "hybrid" | "onsite">)[mode]).filter((mode): mode is "remote" | "hybrid" | "onsite" => Boolean(mode)),
+                    preferredEmployment: employmentTypes.map((type) => ({ "Full-time": "full_time", "Part-time": "part_time", Contract: "contract", Internship: "internship", Temporary: "temporary" } as Record<string, "full_time" | "part_time" | "contract" | "internship" | "temporary">)[type]).filter((type): type is "full_time" | "part_time" | "contract" | "internship" | "temporary" => Boolean(type)),
+                  } })}
                   className="inline-flex h-11 items-center justify-center gap-2 rounded-lg bg-[#4F46E5] px-5 text-xs font-semibold text-white shadow-[0_8px_20px_rgba(79,70,229,0.2)] transition-all hover:-translate-y-0.5 hover:bg-[#4338CA] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#4F46E5]"
                 >
                   Continue

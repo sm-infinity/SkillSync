@@ -101,15 +101,11 @@ export default function AboutYouStep({
   onBack,
   onContinue,
   onSkip,
+  draft,
 }: OnboardingStepProps) {
-  const [selectedStage, setSelectedStage] = useState<CareerStage>("student");
-  const selectedDetails = careerStages.find(
-    (stage) => stage.id === selectedStage,
-  );
-
-  if (!selectedDetails) {
-    throw new Error(`Unknown career stage: ${selectedStage}.`);
-  }
+  const initialStage = ({ student: "student", recent_graduate: "graduate", working_professional: "professional", career_switcher: "switcher" } as const)[draft?.profile?.careerStage ?? "student"];
+  const [selectedStage, setSelectedStage] = useState<CareerStage | null>(draft?.profile?.careerStage ? initialStage : null);
+  const selectedDetails = careerStages.find((stage) => stage.id === selectedStage) ?? careerStages[0];
 
   return (
     <div className="min-h-screen bg-[radial-gradient(ellipse_at_top_right,rgba(99,102,241,0.07),transparent_34rem)] bg-[#F8FAFC] text-[#0F172A]">
@@ -268,7 +264,8 @@ export default function AboutYouStep({
                 </button>
                 <button
                   type="button"
-                  onClick={onContinue}
+                  disabled={!selectedStage}
+                  onClick={() => selectedStage && onContinue({ profile: { careerStage: ({ student: "student", graduate: "recent_graduate", professional: "working_professional", switcher: "career_switcher" } as const)[selectedStage] } })}
                   className="inline-flex h-11 items-center justify-center gap-2 rounded-lg bg-[#4F46E5] px-5 text-xs font-semibold text-white shadow-[0_8px_20px_rgba(79,70,229,0.2)] transition-all hover:-translate-y-0.5 hover:bg-[#4338CA] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#4F46E5]"
                 >
                   Continue

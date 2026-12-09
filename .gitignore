@@ -26,6 +26,7 @@ coverage
 out/
 build
 dist
+apps/api/generated/
 
 
 # Debug
@@ -36,6 +37,8 @@ yarn-error.log*
 # Misc
 .DS_Store
 *.pem
+context.md
+context2.md
 
 
 project.md

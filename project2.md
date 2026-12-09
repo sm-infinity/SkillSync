@@ -302,7 +302,7 @@ Use LangChain only where a clearly identified capability makes it useful. Do not
 | Neon PostgreSQL | Hosted PostgreSQL |
 | PostgreSQL + pgvector | Relational and vector data |
 | Redis | Caching and job queues |
-| Cloudflare R2 | Resume and document storage |
+| Neon Object Storage (S3-compatible) | Resume and document storage |
 | Docker | Service packaging |
 | Docker Compose | Local infrastructure |
 | uv | Python dependency and environment management |
@@ -331,7 +331,7 @@ The main architecture is:
 Supporting infrastructure:
 
 - Redis and BullMQ for background work.
-- Cloudflare R2 for documents.
+- Neon Object Storage for documents, using branch-scoped private buckets.
 - FastAPI for specialized Python processing.
 - LLM Gateway for AI provider integration.
 - LiveKit for real-time interview media.
@@ -350,7 +350,7 @@ Supporting infrastructure:
 
 The browser must never connect directly to PostgreSQL.
 
-The browser must never contain database credentials, LLM secret keys, R2 secret keys or private Python service credentials.
+The browser must never contain database credentials, LLM secret keys, Neon S3 credentials or private Python service credentials.
 
 ## 5.2 Background processing flow
 
@@ -400,9 +400,9 @@ Python must not accept arbitrary public internet requests.
 
 Protect internal communication with service-to-service authentication.
 
-Avoid sending large document payloads through Redis. Store files in R2 and pass object keys or short-lived signed URLs to processing workers.
+Avoid sending large document payloads through Redis. Store files in Neon Object Storage and pass object keys or short-lived signed URLs to processing workers.
 
-Do not give Python unrestricted access to R2 or database credentials when short-lived access is sufficient.
+Do not give Python unrestricted access to Neon Object Storage or database credentials when short-lived access is sufficient.
 
 ---
 
@@ -899,7 +899,7 @@ Implement role-based authorization for future administrator and organization cap
 
 # 9. FILE STORAGE AND DOCUMENT SECURITY
 
-Use Cloudflare R2 for uploaded documents and generated files.
+Use Neon Object Storage for uploaded documents and generated files. It is S3-compatible, uses branch-scoped credentials, and requires path-style addressing in the S3 client.
 
 Do not store resume binaries in PostgreSQL.
 
@@ -908,7 +908,7 @@ Implement a secure upload process:
 1. Frontend requests an upload authorization from Express.
 2. Express validates file metadata and ownership.
 3. Express creates a short-lived presigned upload URL.
-4. Browser uploads directly to R2.
+4. Browser uploads directly to a private Neon bucket using a short-lived presigned URL.
 5. Frontend confirms upload completion.
 6. Express verifies the object and saves metadata.
 7. A processing job is created.
@@ -930,7 +930,7 @@ Do not use original filenames as object keys.
 
 Protect downloads with short-lived signed URLs.
 
-Do not expose R2 credentials to the browser.
+Do not expose Neon S3 credentials to the browser.
 
 Implement file deletion, retention and ownership checks.
 
@@ -1883,7 +1883,7 @@ The target deployment is:
 - Managed Redis or a reliable Redis-compatible service
 
 **File storage**
-- Cloudflare R2
+- Neon Object Storage with a private bucket scoped to the application branch
 
 **Real-time interviews**
 - LiveKit infrastructure
@@ -1933,12 +1933,11 @@ Expected configuration categories include:
 
 ### Storage
 
-- `R2_ACCOUNT_ID`
-- `R2_ACCESS_KEY_ID`
-- `R2_SECRET_ACCESS_KEY`
-- `R2_BUCKET_NAME`
-- `R2_ENDPOINT`
-- `R2_PUBLIC_URL`, only if a public asset domain is configured
+- `AWS_ACCESS_KEY_ID` (Neon storage credential token ID)
+- `AWS_SECRET_ACCESS_KEY` (Neon storage credential secret)
+- `AWS_ENDPOINT_URL_S3` (endpoint for the configured Neon branch)
+- `AWS_REGION`
+- `NEON_STORAGE_BUCKET` (private bucket created on that branch)
 
 ### AI
 
@@ -2076,7 +2075,7 @@ A candidate can register, authenticate, complete onboarding, reload the applicat
 
 Tasks:
 
-1. Configure Cloudflare R2.
+1. Create a private Neon Object Storage bucket on the application branch and configure its CORS policy for the web origin.
 2. Implement secure upload authorization.
 3. Implement upload confirmation.
 4. Save resume metadata.

@@ -1,321 +1,83 @@
+"use client";
+
+import { useEffect, useMemo, useState } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import Link from "next/link";
 import DashboardSidebar from "./DashboardSidebar";
+import { useApi } from "../../lib/api";
+
+type Skill = { id: string; name: string; normalized: string };
+type CandidateSkill = { id: string; skillId: string; source: string; proficiency: string | null; yearsExperience: number | null; skill: Skill | null };
+type SkillAssessment = { id: string; skillId: string | null; score: number | null; proficiency: string | null; source: string; evidence: string | null; assessedAt: string; skill: Skill | null };
+type Gap = { targetRole: string; sourceJobCount: number; matchedCount: number; missingCount: number; coveragePercent: number | null; message: string | null; requirements: Array<{ id: string; name: string; importance: number | null; matched: boolean; selfAssessed: boolean; jobs: number; source: "structured" | "mentioned" }> };
 
 export default function SkillGapAnalysis() {
-  return (
-    <div className="flex justify-start items-start bg-[#F8FAFC] min-w-screen h-screen min-h-256 overflow-hidden">
-      <DashboardSidebar activeItem="skill-gap-analysis" />
-      <div className="shrink-0 bg-[#F8FAFC] w-[1212px] h-full overflow-hidden relative">
-        <p className="text-[#64748B] font-inter text-xs w-[680px] h-[15px] absolute left-7 top-[23px]">
-          Career workspace &#x2F; Skill Gap Analysis
-        </p>
-        <p className="text-[#0F172A] font-inter text-3xl font-semibold w-[600px] h-9 absolute left-7 top-[58px]">
-          Role alignment
-        </p>
-        <p className="text-[#475569] font-inter text-sm w-[820px] h-[17px] absolute left-7 top-[103px]">
-          See how the evidence in your profile compares with this role’s
-          requirements.
-        </p>
-        <div className="rounded-lg border border-[#E2E8F0] bg-[#FFF] w-[156px] h-9 absolute left-[1032px] top-[61px] overflow-hidden"></div>
-        <p className="text-[#4F46E5] font-inter text-[11px] font-medium w-[138px] h-[13px] absolute left-[1045px] top-[71px]">
-          Change target role
-        </p>
-        <div className="rounded-[11px] border border-[#E2E8F0] bg-[#FFF] w-[1160px] h-[82px] absolute left-7 top-[145px] overflow-hidden">
-          <div className="rounded-xl bg-[#EEF2FF] w-11 h-11 absolute left-[18px] top-[18px] overflow-hidden"></div>
-          <p className="text-[#4F46E5] font-inter text-base font-bold w-5 h-[19px] absolute left-[31px] top-[30px]">
-            N
-          </p>
-          <p className="text-[#0F172A] font-inter text-[15px] font-semibold w-[650px] h-[18px] absolute left-[78px] top-[18px]">
-            Software Engineer · Northstar Labs
-          </p>
-          <p className="text-[#64748B] font-inter text-[11px] w-[750px] h-[13px] absolute left-[78px] top-[45px]">
-            Bengaluru · Hybrid · Entry level · Job description analyzed 4 Dec
-            2026
-          </p>
-          <button className="cursor-pointer text-nowrap flex pt-[5px] pr-[9px] pb-[7px] pl-[9px] justify-center items-center rounded-[7px] bg-[#EEF2FF] w-[157px] h-6 absolute left-[950px] top-[27px] overflow-hidden">
-            <p className="shrink-0 text-[#4F46E5] font-inter text-[10px] font-medium w-[139px] h-3">
-              72% ALIGNMENT
-            </p>
-          </button>
-        </div>
-        <div className="rounded-xl border border-[#E2E8F0] bg-[#FFF] w-[340px] h-[174px] absolute left-7 top-[245px] overflow-hidden">
-          <p className="text-[#0F172A] font-inter text-[15px] font-semibold w-[250px] h-[18px] absolute left-[18px] top-[17px]">
-            Overall alignment
-          </p>
-          <div className="rounded-[46px] bg-[#EEF2FF] w-[92px] h-[92px] absolute left-[18px] top-[53px] overflow-hidden"></div>
-          <div className="rounded-[46px] bg-[#4F46E5] w-[92px] h-[92px] absolute left-[18px] top-[53px] overflow-hidden"></div>
-          <div className="rounded-[36px] bg-[#FFF] w-[72px] h-[72px] absolute left-7 top-[63px] overflow-hidden"></div>
-          <p className="text-[#172554] font-inter text-[26px] font-bold w-[53px] h-[31px] absolute left-10 top-20">
-            72
-          </p>
-          <p className="text-[#64748B] font-inter text-[9px] w-8 h-[11px] absolute left-[93px] top-[95px]">
-            &#x2F;100
-          </p>
-          <p className="text-[#475569] font-inter text-xs font-medium w-[185px] h-[15px] absolute left-32 top-[62px]">
-            Evidence coverage
-          </p>
-          <p className="text-[#64748B] font-inter text-[11px] w-[135px] h-[13px] absolute left-32 top-[91px]">
-            Required skills
-          </p>
-          <p className="text-[#16A34A] font-inter text-[11px] font-semibold w-[45px] h-[13px] absolute left-[274px] top-[91px]">
-            78%
-          </p>
-          <div className="rounded-[3px] bg-[#E2E8F0] w-[190px] h-1.5 absolute left-32 top-[113px] overflow-hidden"></div>
-          <div className="rounded-[3px] bg-[#16A34A] w-[148px] h-1.5 absolute left-32 top-[113px] overflow-hidden"></div>
-          <p className="text-[#64748B] font-inter text-[11px] w-[135px] h-[13px] absolute left-32 top-[132px]">
-            Preferred skills
-          </p>
-          <p className="text-[#D97706] font-inter text-[11px] font-semibold w-[45px] h-[13px] absolute left-[274px] top-[132px]">
-            61%
-          </p>
-          <div className="rounded-[3px] bg-[#E2E8F0] w-[190px] h-1.5 absolute left-32 top-[154px] overflow-hidden"></div>
-          <div className="rounded-[3px] bg-[#D97706] w-[116px] h-1.5 absolute left-32 top-[154px] overflow-hidden"></div>
-        </div>
-        <div className="rounded-xl border border-[#E2E8F0] bg-[#FFF] w-[470px] h-[174px] absolute left-96 top-[245px] overflow-hidden">
-          <p className="text-[#0F172A] font-inter text-[15px] font-semibold w-[330px] h-[18px] absolute left-[18px] top-[17px]">
-            Coverage by skill group
-          </p>
-          <p className="text-[#64748B] font-inter text-[10px] w-[390px] h-3 absolute left-[18px] top-[43px]">
-            Profile evidence detected in the uploaded resume
-          </p>
-          <p className="text-[#475569] font-inter text-[10px] w-[145px] h-3 absolute left-[18px] top-[75px]">
-            Programming
-          </p>
-          <div className="rounded bg-[#E2E8F0] w-[235px] h-[7px] absolute left-[164px] top-[78px] overflow-hidden"></div>
-          <div className="rounded bg-[#4F46E5] w-[193px] h-[7px] absolute left-[164px] top-[78px] overflow-hidden"></div>
-          <p className="text-[#0F172A] font-inter text-[10px] font-medium w-[42px] h-3 absolute left-[408px] top-[75px]">
-            82%
-          </p>
-          <p className="text-[#475569] font-inter text-[10px] w-[145px] h-3 absolute left-[18px] top-[98px]">
-            Data &amp; APIs
-          </p>
-          <div className="rounded bg-[#E2E8F0] w-[235px] h-[7px] absolute left-[164px] top-[101px] overflow-hidden"></div>
-          <div className="rounded bg-[#D97706] w-40 h-[7px] absolute left-[164px] top-[101px] overflow-hidden"></div>
-          <p className="text-[#0F172A] font-inter text-[10px] font-medium w-[42px] h-3 absolute left-[408px] top-[98px]">
-            68%
-          </p>
-          <p className="text-[#475569] font-inter text-[10px] w-[145px] h-3 absolute left-[18px] top-[121px]">
-            Engineering practice
-          </p>
-          <div className="rounded bg-[#E2E8F0] w-[235px] h-[7px] absolute left-[164px] top-[124px] overflow-hidden"></div>
-          <div className="rounded bg-[#DC2626] w-[129px] h-[7px] absolute left-[164px] top-[124px] overflow-hidden"></div>
-          <p className="text-[#0F172A] font-inter text-[10px] font-medium w-[42px] h-3 absolute left-[408px] top-[121px]">
-            55%
-          </p>
-          <p className="text-[#475569] font-inter text-[10px] w-[145px] h-3 absolute left-[18px] top-36">
-            Collaboration
-          </p>
-          <div className="rounded bg-[#E2E8F0] w-[235px] h-[7px] absolute left-[164px] top-[147px] overflow-hidden"></div>
-          <div className="rounded bg-[#16A34A] w-[179px] h-[7px] absolute left-[164px] top-[147px] overflow-hidden"></div>
-          <p className="text-[#0F172A] font-inter text-[10px] font-medium w-[42px] h-3 absolute left-[408px] top-36">
-            76%
-          </p>
-        </div>
-        <div className="rounded-xl bg-[#EEF2FF] w-[318px] h-[174px] absolute left-[870px] top-[245px] overflow-hidden">
-          <p className="text-[#172554] font-inter text-sm font-semibold w-[260px] h-[17px] absolute left-[18px] top-[18px]">
-            How to read this
-          </p>
-          <p className="text-[#475569] font-inter text-xs w-[277px] h-[45px] absolute left-[18px] top-[50px]">
-            Alignment reflects skills and evidence found in your profile
-            compared with the job description. It does not measure technical
-            proficiency.
-          </p>
-          <p className="text-[#64748B] font-inter text-[10px] font-medium w-[270px] h-3 absolute left-[18px] top-[136px]">
-            Review each signal before prioritizing.
-          </p>
-        </div>
-        <div className="rounded-xl border border-[#E2E8F0] bg-[#FFF] w-[770px] h-[416px] absolute left-7 top-[438px] overflow-hidden">
-          <p className="text-[#0F172A] font-inter text-[17px] font-semibold w-[400px] h-[21px] absolute left-[18px] top-4">
-            Skill-by-skill evidence
-          </p>
-          <p className="text-[#64748B] font-inter text-[10px] w-[500px] h-3 absolute left-[18px] top-[43px]">
-            Matched skills include traceable resume evidence.
-          </p>
-          <div className="rounded-md bg-[#F8FAFC] w-[742px] h-[34px] absolute left-3.5 top-[71px] overflow-hidden"></div>
-          <p className="text-[#64748B] font-inter text-[9px] font-semibold w-[138px] h-[11px] absolute left-6 top-[81px]">
-            SKILL
-          </p>
-          <p className="text-[#64748B] font-inter text-[9px] font-semibold w-[100px] h-[11px] absolute left-44 top-[81px]">
-            IMPORTANCE
-          </p>
-          <p className="text-[#64748B] font-inter text-[9px] font-semibold w-[215px] h-[11px] absolute left-[292px] top-[81px]">
-            PROFILE EVIDENCE
-          </p>
-          <p className="text-[#64748B] font-inter text-[9px] font-semibold w-[190px] h-[11px] absolute left-[534px] top-[81px]">
-            NEXT ACTION
-          </p>
-          <p className="text-[#0F172A] font-inter text-[11px] font-medium w-[142px] h-[13px] absolute left-6 top-[114px]">
-            Python
-          </p>
-          <button className="cursor-pointer text-nowrap flex pt-[5px] pr-[9px] pb-[7px] pl-[9px] justify-center items-center rounded-[7px] bg-[#FEF2F2] w-[77px] h-6 absolute left-44 top-[111px] overflow-hidden">
-            <p className="shrink-0 text-[#DC2626] font-inter text-[10px] font-medium w-[59px] h-3">
-              REQUIRED
-            </p>
-          </button>
-          <p className="text-[#475569] font-inter text-[10px] w-[232px] h-3 absolute left-[292px] top-[114px]">
-            Inventory forecasting project
-          </p>
-          <button className="cursor-pointer text-nowrap flex pt-[5px] pr-[9px] pb-[7px] pl-[9px] justify-center items-center rounded-[7px] bg-[#F0FDF4] w-[74px] h-6 absolute left-[534px] top-[111px] overflow-hidden">
-            <p className="shrink-0 text-[#16A34A] font-inter text-[10px] font-medium w-14 h-3">
-              MATCHED
-            </p>
-          </button>
-          <div className="bg-[#E2E8F0] w-[730px] h-px absolute left-[18px] top-[154px] overflow-hidden"></div>
-          <p className="text-[#0F172A] font-inter text-[11px] font-medium w-[142px] h-[13px] absolute left-6 top-[161px]">
-            REST APIs
-          </p>
-          <button className="cursor-pointer text-nowrap flex pt-[5px] pr-[9px] pb-[7px] pl-[9px] justify-center items-center rounded-[7px] bg-[#FEF2F2] w-[77px] h-6 absolute left-44 top-[158px] overflow-hidden">
-            <p className="shrink-0 text-[#DC2626] font-inter text-[10px] font-medium w-[59px] h-3">
-              REQUIRED
-            </p>
-          </button>
-          <p className="text-[#475569] font-inter text-[10px] w-[232px] h-3 absolute left-[292px] top-[161px]">
-            Campus Connect project
-          </p>
-          <button className="cursor-pointer text-nowrap flex pt-[5px] pr-[9px] pb-[7px] pl-[9px] justify-center items-center rounded-[7px] bg-[#F0FDF4] w-[74px] h-6 absolute left-[534px] top-[158px] overflow-hidden">
-            <p className="shrink-0 text-[#16A34A] font-inter text-[10px] font-medium w-14 h-3">
-              MATCHED
-            </p>
-          </button>
-          <div className="bg-[#E2E8F0] w-[730px] h-px absolute left-[18px] top-[201px] overflow-hidden"></div>
-          <p className="text-[#0F172A] font-inter text-[11px] font-medium w-[142px] h-[13px] absolute left-6 top-52">
-            SQL
-          </p>
-          <button className="cursor-pointer text-nowrap flex pt-[5px] pr-[9px] pb-[7px] pl-[9px] justify-center items-center rounded-[7px] bg-[#FEF2F2] w-[77px] h-6 absolute left-44 top-[205px] overflow-hidden">
-            <p className="shrink-0 text-[#DC2626] font-inter text-[10px] font-medium w-[59px] h-3">
-              REQUIRED
-            </p>
-          </button>
-          <p className="text-[#475569] font-inter text-[10px] w-[232px] h-3 absolute left-[292px] top-52">
-            Coursework + project query
-          </p>
-          <button className="cursor-pointer text-nowrap flex pt-[5px] pr-[9px] pb-[7px] pl-[9px] justify-center items-center rounded-[7px] bg-[#FFFBEB] w-[68px] h-6 absolute left-[534px] top-[205px] overflow-hidden">
-            <p className="shrink-0 text-[#D97706] font-inter text-[10px] font-medium w-[50px] h-3">
-              PARTIAL
-            </p>
-          </button>
-          <div className="bg-[#E2E8F0] w-[730px] h-px absolute left-[18px] top-[248px] overflow-hidden"></div>
-          <p className="text-[#0F172A] font-inter text-[11px] font-medium w-[142px] h-[13px] absolute left-6 top-[255px]">
-            Unit testing
-          </p>
-          <button className="cursor-pointer text-nowrap flex pt-[5px] pr-[9px] pb-[7px] pl-[9px] justify-center items-center rounded-[7px] bg-[#FEF2F2] w-[77px] h-6 absolute left-44 top-[252px] overflow-hidden">
-            <p className="shrink-0 text-[#DC2626] font-inter text-[10px] font-medium w-[59px] h-3">
-              REQUIRED
-            </p>
-          </button>
-          <p className="text-[#475569] font-inter text-[10px] w-[232px] h-3 absolute left-[292px] top-[255px]">
-            No explicit test evidence
-          </p>
-          <button className="cursor-pointer text-nowrap flex pt-[5px] pr-[9px] pb-[7px] pl-[9px] justify-center items-center rounded-[7px] bg-[#FEF2F2] w-[68px] h-6 absolute left-[534px] top-[252px] overflow-hidden">
-            <p className="shrink-0 text-[#DC2626] font-inter text-[10px] font-medium w-[50px] h-3">
-              MISSING
-            </p>
-          </button>
-          <div className="bg-[#E2E8F0] w-[730px] h-px absolute left-[18px] top-[295px] overflow-hidden"></div>
-          <p className="text-[#0F172A] font-inter text-[11px] font-medium w-[142px] h-[13px] absolute left-6 top-[302px]">
-            Cloud deployment
-          </p>
-          <button className="cursor-pointer text-nowrap flex pt-[5px] pr-[9px] pb-[7px] pl-[9px] justify-center items-center rounded-[7px] bg-[#F8FAFC] w-[81px] h-6 absolute left-44 top-[299px] overflow-hidden">
-            <p className="shrink-0 text-[#64748B] font-inter text-[10px] font-medium w-[63px] h-3">
-              PREFERRED
-            </p>
-          </button>
-          <p className="text-[#475569] font-inter text-[10px] w-[232px] h-3 absolute left-[292px] top-[302px]">
-            No deployment evidence
-          </p>
-          <button className="cursor-pointer text-nowrap flex pt-[5px] pr-[9px] pb-[7px] pl-[9px] justify-center items-center rounded-[7px] bg-[#FEF2F2] w-[68px] h-6 absolute left-[534px] top-[299px] overflow-hidden">
-            <p className="shrink-0 text-[#DC2626] font-inter text-[10px] font-medium w-[50px] h-3">
-              MISSING
-            </p>
-          </button>
-          <div className="bg-[#E2E8F0] w-[730px] h-px absolute left-[18px] top-[342px] overflow-hidden"></div>
-          <p className="text-[#0F172A] font-inter text-[11px] font-medium w-[142px] h-[13px] absolute left-6 top-[349px]">
-            Code review
-          </p>
-          <button className="cursor-pointer text-nowrap flex pt-[5px] pr-[9px] pb-[7px] pl-[9px] justify-center items-center rounded-[7px] bg-[#F8FAFC] w-[81px] h-6 absolute left-44 top-[346px] overflow-hidden">
-            <p className="shrink-0 text-[#64748B] font-inter text-[10px] font-medium w-[63px] h-3">
-              PREFERRED
-            </p>
-          </button>
-          <p className="text-[#475569] font-inter text-[10px] w-[232px] h-3 absolute left-[292px] top-[349px]">
-            Internship collaboration
-          </p>
-          <button className="cursor-pointer text-nowrap flex pt-[5px] pr-[9px] pb-[7px] pl-[9px] justify-center items-center rounded-[7px] bg-[#FFFBEB] w-[68px] h-6 absolute left-[534px] top-[346px] overflow-hidden">
-            <p className="shrink-0 text-[#D97706] font-inter text-[10px] font-medium w-[50px] h-3">
-              PARTIAL
-            </p>
-          </button>
-        </div>
-        <div className="rounded-xl border border-[#E2E8F0] bg-[#FFF] w-[370px] h-[244px] absolute left-[818px] top-[438px] overflow-hidden">
-          <p className="text-[#0F172A] font-inter text-[17px] font-semibold w-[330px] h-[21px] absolute left-[18px] top-4">
-            Priority learning areas
-          </p>
-          <p className="text-[#64748B] font-inter text-[10px] w-[330px] h-3 absolute left-[18px] top-11">
-            Focus on requirements without clear evidence.
-          </p>
-          <p className="text-[#4F46E5] font-inter text-[11px] font-bold w-[26px] h-[13px] absolute left-[18px] top-[76px]">
-            01
-          </p>
-          <p className="text-[#0F172A] font-inter text-[11px] font-semibold w-[280px] h-[13px] absolute left-[54px] top-[76px]">
-            Unit testing with pytest
-          </p>
-          <p className="text-[#64748B] font-inter text-[9px] w-[275px] h-[11px] absolute left-[54px] top-24">
-            Required · no resume evidence
-          </p>
-          <p className="text-[#475569] font-inter text-[9px] w-[75px] h-[11px] absolute left-[281px] top-[114px]">
-            ~3 hours
-          </p>
-          <div className="bg-[#E2E8F0] w-[334px] h-px absolute left-[18px] top-[125px] overflow-hidden"></div>
-          <p className="text-[#4F46E5] font-inter text-[11px] font-bold w-[26px] h-[13px] absolute left-[18px] top-[133px]">
-            02
-          </p>
-          <p className="text-[#0F172A] font-inter text-[11px] font-semibold w-[280px] h-[13px] absolute left-[54px] top-[133px]">
-            Deploy a REST API
-          </p>
-          <p className="text-[#64748B] font-inter text-[9px] w-[275px] h-[11px] absolute left-[54px] top-[153px]">
-            Preferred · evidence gap
-          </p>
-          <p className="text-[#475569] font-inter text-[9px] w-[75px] h-[11px] absolute left-[281px] top-[171px]">
-            ~5 hours
-          </p>
-          <div className="bg-[#E2E8F0] w-[334px] h-px absolute left-[18px] top-[182px] overflow-hidden"></div>
-          <p className="text-[#4F46E5] font-inter text-[11px] font-bold w-[26px] h-[13px] absolute left-[18px] top-[190px]">
-            03
-          </p>
-          <p className="text-[#0F172A] font-inter text-[11px] font-semibold w-[280px] h-[13px] absolute left-[54px] top-[190px]">
-            Add SQL query examples
-          </p>
-          <p className="text-[#64748B] font-inter text-[9px] w-[275px] h-[11px] absolute left-[54px] top-[210px]">
-            Required · partial evidence
-          </p>
-          <p className="text-[#475569] font-inter text-[9px] w-[75px] h-[11px] absolute left-[281px] top-[228px]">
-            ~2 hours
-          </p>
-        </div>
-        <div className="rounded-xl bg-[#EEF2FF] w-[370px] h-[158px] absolute left-[818px] top-[696px] overflow-hidden">
-          <p className="text-[#0F172A] font-inter text-base font-semibold w-80 h-[19px] absolute left-[18px] top-4">
-            Turn gaps into a plan
-          </p>
-          <p className="text-[#475569] font-inter text-[11px] w-[324px] h-[13px] absolute left-[18px] top-[46px]">
-            Add a priority to your roadmap, or compare another role.
-          </p>
-          <div className="rounded-lg bg-[#4F46E5] w-[168px] h-9 absolute left-[18px] top-[101px] overflow-hidden"></div>
-          <p className="text-[#FFF] font-inter text-[11px] font-semibold w-[140px] h-[13px] absolute left-8 top-[111px]">
-            Add to roadmap
-          </p>
-          <p className="text-[#4F46E5] font-inter text-[10px] font-medium w-[150px] h-3 absolute left-[207px] top-28">
-            Compare another role →
-          </p>
-        </div>
-        <div className="inline-flex pt-[15px] pr-[97px] pb-8 pl-[18px] flex-col items-start gap-[11px] rounded-[11px] border border-[#E2E8F0] bg-[#FFF] w-[1160px] h-[90px] absolute left-7 top-[874px] overflow-hidden">
-          <p className="text-[#0F172A] font-inter text-sm font-semibold w-[250px] h-[17px] absolute left-[18px] top-[15px]">
-            Your strongest evidence
-          </p>
-          <p className="text-[#475569] font-inter text-xs w-[1045px] h-[15px] absolute left-[18px] top-[43px]">
-            Python projects and API work align well. Add test coverage and a
-            deployed project to strengthen your role evidence.
-          </p>
-        </div>
-      </div>
-    </div>
-  );
+  const api = useApi();
+  const cache = useQueryClient();
+  const [skillSearch, setSkillSearch] = useState("");
+  const [targetRole, setTargetRole] = useState("");
+  const [selected, setSelected] = useState<string[]>([]);
+  const [assessmentSkillId, setAssessmentSkillId] = useState("");
+  const [assessmentScore, setAssessmentScore] = useState("");
+  const [assessmentProficiency, setAssessmentProficiency] = useState("");
+  const [assessmentEvidence, setAssessmentEvidence] = useState("");
+  const [hydrated, setHydrated] = useState(false);
+  const skills = useQuery({ queryKey: ["skills", skillSearch], queryFn: () => api<Skill[]>(`/api/v1/skills${skillSearch.trim() ? `?q=${encodeURIComponent(skillSearch.trim())}` : ""}`) });
+  const mine = useQuery<CandidateSkill[]>({ queryKey: ["my-skills"], queryFn: () => api<CandidateSkill[]>("/api/v1/skills/me") });
+  const assessments = useQuery<SkillAssessment[]>({ queryKey: ["skill-assessments"], queryFn: () => api<SkillAssessment[]>("/api/v1/skills/assessments") });
+  useEffect(() => {
+    if (!hydrated && mine.data) {
+      setSelected(mine.data.filter((item) => item.source === "declared").map((item) => item.skillId));
+      setHydrated(true);
+    }
+  }, [hydrated, mine.data]);
+  const gaps = useQuery({ queryKey: ["skill-gaps", targetRole], queryFn: () => api<Gap>(`/api/v1/skills/gaps?targetRole=${encodeURIComponent(targetRole.trim())}`), enabled: Boolean(targetRole.trim()), retry: false });
+  const save = useMutation({
+    mutationFn: () => api<CandidateSkill[]>("/api/v1/skills/me", { method: "PUT", body: JSON.stringify({ skills: selected.map((skillId) => ({ skillId })) }) }),
+    onSuccess: async () => { await cache.invalidateQueries({ queryKey: ["my-skills"] }); await cache.invalidateQueries({ queryKey: ["skill-gaps"] }); },
+  });
+  const assess = useMutation({
+    mutationFn: () => api<SkillAssessment>("/api/v1/skills/assessments", { method: "POST", body: JSON.stringify({
+      skillId: assessmentSkillId,
+      ...(assessmentScore.trim() ? { score: Number(assessmentScore) } : {}),
+      ...(assessmentProficiency ? { proficiency: assessmentProficiency } : {}),
+      ...(assessmentEvidence.trim() ? { evidence: assessmentEvidence.trim() } : {}),
+    }) }),
+    onSuccess: async () => {
+      setAssessmentScore(""); setAssessmentProficiency(""); setAssessmentEvidence("");
+      await cache.invalidateQueries({ queryKey: ["skill-assessments"] });
+      await cache.invalidateQueries({ queryKey: ["my-skills"] });
+    },
+  });
+  const skillNames = useMemo(() => new Map((skills.data ?? []).map((skill) => [skill.id, skill.name])), [skills.data]);
+
+  return <div className="flex min-h-screen flex-col bg-[#F8FAFC] text-[#0F172A] md:flex-row"><DashboardSidebar activeItem="skill-gap-analysis" /><main className="min-w-0 flex-1 px-4 py-7 sm:px-7"><div className="mx-auto max-w-5xl">
+    <p className="text-xs text-[#64748B]">Career workspace / Skill gap analysis</p><h1 className="mt-2 text-2xl font-semibold text-[#172554]">Your skills and role gaps</h1><p className="mt-2 text-sm text-[#64748B]">Add skills to your profile or record a self-assessment, then compare your evidence with verified listing requirements and skill mentions.</p>
+    <section className="mt-6 rounded-xl border border-[#E2E8F0] bg-white p-5 shadow-sm"><div className="flex flex-wrap items-center justify-between gap-3"><div><h2 className="text-base font-semibold text-[#172554]">My skills</h2><p className="mt-1 text-xs text-[#64748B]">Only skills you declare are edited here. Extracted or assessed evidence remains intact.</p></div><div className="flex items-center gap-3">{save.isSuccess && <span role="status" className="text-xs text-emerald-700">Skills saved</span>}<button onClick={() => save.mutate()} disabled={save.isPending || mine.isLoading} className="rounded-lg bg-[#4F45E5] px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-50">{save.isPending ? "Saving…" : "Save skills"}</button></div></div>
+      <label className="mt-4 block"><span className="sr-only">Search available skills</span><input value={skillSearch} onChange={(event) => setSkillSearch(event.target.value)} placeholder="Search the skill catalogue" className="h-11 w-full rounded-lg border border-[#D9E1EC] px-3 text-sm outline-none focus:border-[#818CFD]" /></label>
+      {skills.isLoading ? <p className="mt-3 text-sm text-[#64748B]">Loading skills…</p> : skills.isError ? <p role="alert" className="mt-3 text-sm text-red-700">Could not load the skill catalogue.</p> : skills.data?.length ? <div className="mt-3 flex flex-wrap gap-2">{skills.data.map((skill) => { const active = selected.includes(skill.id); return <button key={skill.id} type="button" aria-pressed={active} onClick={() => setSelected((current) => active ? current.filter((id) => id !== skill.id) : [...current, skill.id])} className={`rounded-full border px-3 py-1.5 text-xs font-medium ${active ? "border-[#4F45E5] bg-[#EEF2FF] text-[#4338CA]" : "border-[#CBD5E1] bg-white text-[#475569]"}`}>{active ? "✓ " : "+ "}{skill.name}</button>; })}</div> : <p className="mt-3 rounded-lg bg-[#F8FAFC] p-4 text-sm text-[#64748B]">The canonical skill catalogue is empty. Once skills are added to the shared taxonomy, you can add them here.</p>}
+      {mine.isError && <p role="alert" className="mt-3 text-sm text-red-700">Could not load your saved skills.</p>}{save.isError && <p role="alert" className="mt-3 text-sm text-red-700">{save.error.message || "Could not save your skills. Please retry."}</p>}
+      {selected.length > 0 && <p className="mt-3 text-xs text-[#64748B]">Selected: {selected.map((id) => skillNames.get(id) ?? mine.data?.find((item) => item.skillId === id)?.skill?.name ?? "Skill").join(", ")}</p>}
+    </section>
+    <section className="mt-5 rounded-xl border border-[#E2E8F0] bg-white p-5 shadow-sm">
+      <h2 className="text-base font-semibold text-[#172554]">Skill self-assessments</h2>
+      <p className="mt-1 text-xs leading-5 text-[#64748B]">Record your own proficiency and evidence. These entries are clearly marked as self-reported and are not independent verification.</p>
+      <form className="mt-4 grid gap-3 sm:grid-cols-2" onSubmit={(event) => { event.preventDefault(); assess.mutate(); }}>
+        <label className="text-xs font-medium text-[#475569]">Skill<select required value={assessmentSkillId} onChange={(event) => setAssessmentSkillId(event.target.value)} className="mt-1.5 h-10 w-full rounded-lg border border-[#D9E1EC] bg-white px-3 text-sm"><option value="">Choose a skill</option>{skills.data?.map((skill) => <option key={skill.id} value={skill.id}>{skill.name}</option>)}</select></label>
+        <label className="text-xs font-medium text-[#475569]">Proficiency<select value={assessmentProficiency} onChange={(event) => setAssessmentProficiency(event.target.value)} className="mt-1.5 h-10 w-full rounded-lg border border-[#D9E1EC] bg-white px-3 text-sm"><option value="">Not specified</option><option value="beginner">Beginner</option><option value="intermediate">Intermediate</option><option value="advanced">Advanced</option><option value="expert">Expert</option></select></label>
+        <label className="text-xs font-medium text-[#475569] sm:col-span-2">Confidence score (optional)<input type="number" min="0" max="100" value={assessmentScore} onChange={(event) => setAssessmentScore(event.target.value)} className="mt-1.5 h-10 w-full rounded-lg border border-[#D9E1EC] px-3 text-sm" /><span className="mt-1 block text-[10px] font-normal text-[#94A3B8]">A personal reflection score from 0 to 100, not a test result.</span></label>
+        <label className="text-xs font-medium text-[#475569] sm:col-span-2">Evidence or examples (optional)<textarea maxLength={2000} value={assessmentEvidence} onChange={(event) => setAssessmentEvidence(event.target.value)} rows={3} className="mt-1.5 w-full rounded-lg border border-[#D9E1EC] p-3 text-sm font-normal" placeholder="Describe a project, task, or situation where you used this skill." /></label>
+        <div className="flex items-center justify-between gap-3 sm:col-span-2">{assess.isError ? <p role="alert" className="text-xs text-red-700">{assess.error.message || "Could not save your assessment."}</p> : <span /> }<button disabled={!assessmentSkillId || assess.isPending || skills.isLoading} className="rounded-lg bg-[#4F45E5] px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-50">{assess.isPending ? "Saving…" : "Save self-assessment"}</button></div>
+      </form>
+      {assessments.isError ? <p role="alert" className="mt-4 text-xs text-red-700">Could not load your assessments.</p> : assessments.data?.length ? <ul className="mt-5 divide-y divide-[#E2E8F0]">{assessments.data.map((item) => <li key={item.id} className="flex flex-wrap items-start justify-between gap-2 py-3"><div><p className="text-sm font-medium text-[#334155]">{item.skill?.name ?? "Removed skill"}</p><p className="mt-1 text-xs text-[#64748B]">Candidate self-assessment{item.proficiency ? ` · ${item.proficiency}` : ""}{item.score !== null ? ` · ${item.score}/100 personal score` : ""}</p>{item.evidence && <p className="mt-1 max-w-2xl whitespace-pre-wrap text-xs leading-5 text-[#64748B]">{item.evidence}</p>}</div><time className="text-[10px] text-[#94A3B8]">{new Date(item.assessedAt).toLocaleDateString()}</time></li>)}</ul> : !assessments.isLoading ? <p className="mt-4 text-xs text-[#64748B]">No self-assessments recorded yet.</p> : null}
+    </section>
+    <section className="mt-5 rounded-xl border border-[#E2E8F0] bg-white p-5 shadow-sm"><h2 className="text-base font-semibold text-[#172554]">Compare with a target role</h2><form className="mt-3 flex flex-col gap-3 sm:flex-row" onSubmit={(event) => { event.preventDefault(); void gaps.refetch(); }}><input value={targetRole} onChange={(event) => setTargetRole(event.target.value)} maxLength={160} placeholder="e.g. Frontend Engineer" className="h-11 min-w-0 flex-1 rounded-lg border border-[#D9E1EC] px-3 text-sm outline-none focus:border-[#818CFD]" /><button disabled={!targetRole.trim() || gaps.isFetching} className="rounded-lg border border-[#C7D2FE] px-4 py-2.5 text-sm font-semibold text-[#4F45E5] disabled:opacity-50">{gaps.isFetching ? "Comparing…" : "Compare skills"}</button></form>
+      {gaps.isError && <p role="alert" className="mt-4 text-sm text-red-700">Could not compare skills with job requirements.</p>}
+      {gaps.data && <div className="mt-4"><div className="flex flex-wrap items-end justify-between gap-3"><div><p className="text-xs text-[#64748B]">Signals from {gaps.data.sourceJobCount} active listing{gaps.data.sourceJobCount === 1 ? "" : "s"}</p><p className="mt-1 text-lg font-semibold text-[#172554]">{gaps.data.coveragePercent === null ? "No skill signals found yet" : `${gaps.data.coveragePercent}% of listed skills have profile evidence`}</p></div>{gaps.data.coveragePercent !== null && <p className="text-xs text-[#64748B]">{gaps.data.matchedCount} with evidence · {gaps.data.missingCount} without profile evidence</p>}</div>
+        {gaps.data.message ? <p className="mt-3 rounded-lg bg-[#F8FAFC] p-4 text-sm text-[#64748B]">{gaps.data.message}</p> : <ul className="mt-4 divide-y divide-[#E2E8F0]">{gaps.data.requirements.map((item) => <li key={item.id} className="flex flex-wrap items-center justify-between gap-2 py-3"><span className="text-sm font-medium text-[#334155]">{item.name}<span className="ml-2 text-xs font-normal text-[#94A3B8]">· {item.source === "structured" ? "structured requirement" : "mentioned in listing"} · {item.jobs} listing{item.jobs === 1 ? "" : "s"}{item.selfAssessed ? " · self-assessed" : ""}</span></span><span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${item.matched ? "bg-[#DCFCE7] text-[#166534]" : "bg-[#FFF7ED] text-[#9A3412]"}`}>{item.matched ? "Evidence on profile" : "No profile evidence"}</span></li>)}</ul>}
+        <Link href={`/dashboard/career-roadmap?targetRole=${encodeURIComponent(gaps.data.targetRole)}`} className="mt-4 inline-flex rounded-lg bg-[#EEF2FF] px-3 py-2 text-xs font-semibold text-[#4F46E5] hover:bg-[#E0E7FF]">Build a roadmap for {gaps.data.targetRole}</Link>
+        <p className="mt-3 text-[11px] text-[#94A3B8]">A skill mention is evidence that the listing discusses that skill; it is not treated as an employer requirement.</p>
+      </div>}
+    </section>
+  </div></main></div>;
 }

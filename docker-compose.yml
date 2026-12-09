@@ -1,0 +1,98 @@
+services:
+  postgres:
+    image: pgvector/pgvector:pg18
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: skillsync
+      POSTGRES_USER: skillsync
+      POSTGRES_PASSWORD: skillsync_dev_only
+    ports:
+      - "5432:5432"
+    volumes:
+      - skillsync-postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U skillsync -d skillsync"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    ports:
+      - "6379:6379"
+    volumes:
+      - skillsync-redis:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  ai-service:
+    build:
+      context: ./apps/ai-service
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    env_file:
+      - ./apps/ai-service/.env
+    ports:
+      - "127.0.0.1:8000:8000"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/internal/v1/health', timeout=2)"]
+      interval: 15s
+      timeout: 3s
+      retries: 3
+
+  resume-worker:
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+    command: ["node", "apps/api/dist/src/workers/resumes.js"]
+    restart: unless-stopped
+    env_file:
+      - ./apps/api/.env
+    environment:
+      NODE_ENV: development
+      REDIS_URL: redis://redis:6379
+      PYTHON_SERVICE_URL: http://ai-service:8000
+    depends_on:
+      redis:
+        condition: service_healthy
+      ai-service:
+        condition: service_healthy
+
+  job-ingestion-worker:
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+    command: ["node", "apps/api/dist/src/workers/jobs.js"]
+    restart: unless-stopped
+    profiles: ["job-ingestion"]
+    env_file:
+      - ./apps/api/.env
+    environment:
+      NODE_ENV: development
+      REDIS_URL: redis://redis:6379
+    depends_on:
+      redis:
+        condition: service_healthy
+
+  livekit-agent:
+    build:
+      context: .
+      dockerfile: apps/agent/Dockerfile
+    restart: unless-stopped
+    env_file:
+      - path: ./apps/agent/.env
+        required: false
+    environment:
+      NODE_ENV: production
+      SKILLSYNC_API_URL: http://host.docker.internal:4000
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    profiles: ["voice-interviews"]
+
+volumes:
+  skillsync-postgres:
+  skillsync-redis:

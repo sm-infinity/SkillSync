@@ -1,147 +1,73 @@
+"use client";
+
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useRef, useState } from "react";
+import { useApi } from "../../lib/api";
 import DashboardSidebar from "./DashboardSidebar";
 
+type Resume = {
+  id: string; title: string; status: string; createdAt: string;
+  currentVersion: { originalName: string; fileSize: string; uploadedAt: string; processingStatus: string } | null;
+};
+const maxSize = 10 * 1024 * 1024;
+const docxType = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
+const button = "rounded-lg bg-[#4F45E5] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#4338CA] disabled:opacity-50";
+
 export default function ResumeLibrary() {
-  return (
-    <div className="flex justify-start items-start bg-[#F8FAFC] min-w-screen h-screen min-h-256 overflow-hidden">
-      <DashboardSidebar activeItem="resume-analyzer" />
-      <div className="shrink-0 bg-[#F8FAFC] w-[1212px] h-full overflow-hidden relative">
-        <p className="text-[#64748B] font-inter text-xs w-[600px] h-[15px] absolute left-7 top-[23px]">
-          Career workspace &#x2F; Resume Analyzer
-        </p>
-        <p className="text-[#0F172A] font-inter text-3xl font-semibold w-[600px] h-9 absolute left-7 top-[58px]">
-          Resume library
-        </p>
-        <p className="text-[#475569] font-inter text-sm w-[780px] h-[17px] absolute left-7 top-[103px]">
-          Upload and manage the resumes SkillSync uses for career insights.
-        </p>
-        <div className="rounded-lg bg-[#4F46E5] w-[163px] h-[38px] absolute left-[1025px] top-[61px] overflow-hidden"></div>
-        <p className="text-[#FFF] font-inter text-[11px] font-semibold w-[136px] h-[13px] absolute left-[1042px] top-[72px]">
-          ＋ Upload resume
-        </p>
-        <div className="rounded-xl border border-dashed border-[#4F46E5] bg-[#FFF] w-[1160px] h-[200px] absolute left-7 top-[145px] overflow-hidden">
-          <div className="rounded-[15px] bg-[#EEF2FF] w-[54px] h-[54px] absolute left-[531px] top-[26px] overflow-hidden"></div>
-          <p className="text-[#4F46E5] font-inter text-[23px] font-medium w-[21px] h-7 absolute left-[548px] top-9">
-            ↑
-          </p>
-          <p className="text-[#0F172A] font-inter text-[17px] font-semibold w-[530px] h-[21px] absolute left-[343px] top-[95px]">
-            Drop your resume here, or browse files
-          </p>
-          <p className="text-[#475569] font-inter text-[11px] w-[490px] h-[13px] absolute left-[370px] top-[126px]">
-            PDF or DOCX · Your resume stays private and can be removed anytime.
-          </p>
-          <div className="rounded-[7px] bg-[#4F46E5] w-[86px] h-7 absolute left-[515px] top-[157px] overflow-hidden"></div>
-          <p className="text-[#FFF] font-inter text-[9px] font-medium w-[66px] h-[11px] absolute left-[526px] top-[165px]">
-            Browse files
-          </p>
-        </div>
-        <p className="text-[#0F172A] font-inter text-lg font-semibold w-[400px] h-[22px] absolute left-7 top-[375px]">
-          Your resumes
-        </p>
-        <p className="text-[#64748B] font-inter text-[10px] w-[400px] h-3 absolute left-7 top-[407px]">
-          2 resumes · most recent first
-        </p>
-        <div className="rounded-[10px] bg-[#EEF2FF] w-[1160px] h-[84px] absolute left-7 top-[445px] overflow-hidden">
-          <div className="rounded-[5px] border border-[#E2E8F0] bg-[#FFF] w-[38px] h-[46px] absolute left-4 top-[17px] overflow-hidden"></div>
-          <p className="text-[#DC2626] font-inter text-[9px] font-bold w-[30px] h-[11px] absolute left-5 top-[33px]">
-            PDF
-          </p>
-          <p className="text-[#0F172A] font-inter text-xs font-semibold w-[470px] h-[15px] absolute left-[70px] top-4">
-            aarav_mehta_resume_v2.pdf
-          </p>
-          <p className="text-[#475569] font-inter text-[10px] w-[450px] h-3 absolute left-[70px] top-[42px]">
-            Uploading and analyzing · 74%
-          </p>
-          <div className="rounded-[3px] bg-[#C7D2FE] w-[670px] h-1.5 absolute left-[70px] top-16 overflow-hidden"></div>
-          <div className="rounded-[3px] bg-[#4F46E5] w-[496px] h-1.5 absolute left-[70px] top-16 overflow-hidden"></div>
-          <p className="text-[#4F46E5] font-inter text-[10px] font-semibold w-9 h-3 absolute left-[1110px] top-[42px]">
-            74%
-          </p>
-        </div>
-        <div className="bg-[#F8FAFC] w-[1160px] h-9 absolute left-7 top-[547px] overflow-hidden">
-          <p className="text-[#64748B] font-inter text-[9px] font-semibold w-[340px] h-[11px] absolute left-4 top-[11px]">
-            FILE
-          </p>
-          <p className="text-[#64748B] font-inter text-[9px] font-semibold w-[140px] h-[11px] absolute left-[570px] top-[11px]">
-            UPLOADED
-          </p>
-          <p className="text-[#64748B] font-inter text-[9px] font-semibold w-[140px] h-[11px] absolute left-[755px] top-[11px]">
-            STATUS
-          </p>
-          <p className="text-[#64748B] font-inter text-[9px] font-semibold w-[140px] h-[11px] absolute left-[914px] top-[11px]">
-            ANALYSIS
-          </p>
-        </div>
-        <div className="rounded-[9px] border border-[#E2E8F0] bg-[#FFF] w-[1160px] h-[70px] absolute left-7 top-[591px] overflow-hidden">
-          <div className="rounded-[5px] bg-[#FEF2F2] w-[34px] h-[42px] absolute left-3.5 top-[13px] overflow-hidden"></div>
-          <p className="text-[#DC2626] font-inter text-[8px] font-bold w-[26px] h-2.5 absolute left-[18px] top-7">
-            PDF
-          </p>
-          <p className="text-[#0F172A] font-inter text-[11px] font-semibold w-[470px] h-[13px] absolute left-[62px] top-3.5">
-            aarav_mehta_resume.pdf
-          </p>
-          <p className="text-[#64748B] font-inter text-[9px] w-[450px] h-[11px] absolute left-[62px] top-[38px]">
-            PDF · 1.8 MB · primary resume
-          </p>
-          <p className="text-[#475569] font-inter text-[10px] w-32 h-3 absolute left-[586px] top-[26px]">
-            4 Dec 2026
-          </p>
-          <div className="rounded-[7px] bg-[#F0FDF4] w-[84px] h-[23px] absolute left-[755px] top-[23px] overflow-hidden"></div>
-          <p className="text-[#16A34A] font-inter text-[9px] font-medium w-[68px] h-[11px] absolute left-[763px] top-7">
-            ANALYZED
-          </p>
-          <p className="text-[#172554] font-inter text-[11px] font-semibold w-[100px] h-[13px] absolute left-[925px] top-[26px]">
-            78 &#x2F; 100
-          </p>
-          <p className="text-[#475569] font-inter text-[13px] font-bold w-[22px] h-4 absolute left-[1110px] top-6">
-            •••
-          </p>
-        </div>
-        <div className="rounded-[9px] border border-[#E2E8F0] bg-[#FFF] w-[1160px] h-[70px] absolute left-7 top-[673px] overflow-hidden">
-          <div className="rounded-[5px] bg-[#FEF2F2] w-[34px] h-[42px] absolute left-3.5 top-[13px] overflow-hidden"></div>
-          <p className="text-[#DC2626] font-inter text-[8px] font-bold w-[26px] h-2.5 absolute left-[18px] top-7">
-            PDF
-          </p>
-          <p className="text-[#0F172A] font-inter text-[11px] font-semibold w-[470px] h-[13px] absolute left-[62px] top-3.5">
-            aarav_mehta_resume_old.docx
-          </p>
-          <p className="text-[#64748B] font-inter text-[9px] w-[450px] h-[11px] absolute left-[62px] top-[38px]">
-            DOCX · 92 KB
-          </p>
-          <p className="text-[#475569] font-inter text-[10px] w-32 h-3 absolute left-[586px] top-[26px]">
-            18 Nov 2026
-          </p>
-          <div className="rounded-[7px] bg-[#FEF2F2] w-[132px] h-[23px] absolute left-[755px] top-[23px] overflow-hidden"></div>
-          <p className="text-[#DC2626] font-inter text-[9px] font-medium w-[116px] h-[11px] absolute left-[763px] top-7">
-            PROCESSING FAILED
-          </p>
-          <p className="text-[#64748B] font-inter text-[11px] font-semibold w-[100px] h-[13px] absolute left-[925px] top-[26px]">
-            —
-          </p>
-          <p className="text-[#475569] font-inter text-[13px] font-bold w-[22px] h-4 absolute left-[1110px] top-6">
-            •••
-          </p>
-          <div className="rounded-[7px] border border-[#E2E8F0] bg-[#FFF] w-[74px] h-[30px] absolute left-[1020px] top-[19px] overflow-hidden"></div>
-          <p className="text-[#4F46E5] font-inter text-[9px] font-medium w-10 h-[11px] absolute left-[1039px] top-[27px]">
-            Retry
-          </p>
-        </div>
-        <p className="text-[#64748B] font-inter text-[10px] w-[850px] h-3 absolute left-7 top-[786px]">
-          Resume scores are estimates for product guidance. They are not an ATS
-          result or a hiring prediction.
-        </p>
-        <div className="rounded-[11px] border border-[#E2E8F0] bg-[#FFF] w-[1160px] h-24 absolute left-7 top-[825px] overflow-hidden">
-          <p className="text-[#0F172A] font-inter text-xs font-semibold w-[560px] h-[15px] absolute left-4 top-[15px]">
-            A smoother analysis starts with a readable resume
-          </p>
-          <p className="text-[#475569] font-inter text-[10px] w-[850px] h-3 absolute left-4 top-[43px]">
-            Use a text-based PDF or DOCX. Check that your contact details,
-            education and project descriptions are current before analysis.
-          </p>
-          <p className="text-[#4F46E5] font-inter text-[10px] font-medium w-[140px] h-3 absolute left-[1000px] top-11">
-            Privacy &amp; data →
-          </p>
-        </div>
-      </div>
-    </div>
-  );
+  const api = useApi();
+  const cache = useQueryClient();
+  const inputRef = useRef<HTMLInputElement>(null);
+  const [file, setFile] = useState<File | null>(null);
+  const [error, setError] = useState("");
+  const list = useQuery({ queryKey: ["resumes"], queryFn: () => api<Resume[]>("/api/v1/resumes") });
+  const upload = useMutation({
+    mutationFn: async (selected: File) => {
+      const mimeType = selected.type || (selected.name.toLowerCase().endsWith(".pdf") ? "application/pdf" : docxType);
+      const intent = await api<{ resumeId: string; versionId: string; uploadUrl: string; headers: Record<string, string> }>("/api/v1/resumes/upload-url", {
+        method: "POST", body: JSON.stringify({ fileName: selected.name, mimeType, fileSize: selected.size }),
+      });
+      const result = await fetch(intent.uploadUrl, { method: "PUT", headers: intent.headers, body: selected });
+      if (!result.ok) throw new Error("The storage service rejected the file upload");
+      return api("/api/v1/resumes/confirm-upload", { method: "POST", body: JSON.stringify({ resumeId: intent.resumeId, versionId: intent.versionId }) });
+    },
+    onSuccess: async () => { setFile(null); setError(""); await cache.invalidateQueries({ queryKey: ["resumes"] }); },
+    onError: () => setError("Upload failed. Check that your S3-compatible bucket and its browser CORS settings are ready, then retry."),
+  });
+  const remove = useMutation({
+    mutationFn: (id: string) => api(`/api/v1/resumes/${id}`, { method: "DELETE" }),
+    onSuccess: () => cache.invalidateQueries({ queryKey: ["resumes"] }),
+  });
+
+  async function download(id: string) {
+    try {
+      const result = await api<{ downloadUrl: string }>(`/api/v1/resumes/${id}/download`);
+      window.location.assign(result.downloadUrl);
+    } catch {
+      setError("Could not prepare the download. Please retry.");
+    }
+  }
+
+  function selectFile(selected?: File) {
+    if (!selected) return;
+    const validType = /\.pdf$/i.test(selected.name) || /\.docx$/i.test(selected.name);
+    if (!validType || selected.size > maxSize || selected.size < 1) {
+      setError("Choose a PDF or DOCX file no larger than 10 MB.");
+      setFile(null);
+      return;
+    }
+    setError("");
+    setFile(selected);
+  }
+
+  return <div className="flex min-h-screen flex-col bg-[#F8FAFC] text-[#0F172A] md:flex-row"><DashboardSidebar activeItem="resume-analyzer" /><main className="min-w-0 flex-1 px-4 py-7 sm:px-7"><div className="mx-auto max-w-5xl">
+    <p className="text-xs text-[#64748B]">Career workspace / Resume library</p><h1 className="mt-2 text-2xl font-semibold text-[#172554]">Resume library</h1><p className="mt-2 text-sm text-[#64748B]">Upload private resume files and manage them from your account.</p>
+    <section className="mt-6 rounded-xl border border-[#E2E8F0] bg-white p-5 shadow-sm"><div className="flex flex-wrap items-center justify-between gap-4"><div><h2 className="text-sm font-semibold text-[#172554]">Add a resume</h2><p className="mt-1 text-xs text-[#64748B]">PDF or DOCX · Up to 10 MB · Stored in private object storage</p></div><input ref={inputRef} type="file" accept=".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document" className="sr-only" onChange={(event) => { selectFile(event.currentTarget.files?.[0]); event.currentTarget.value = ""; }} /><button onClick={() => inputRef.current?.click()} className="rounded-lg border border-[#CBD5E1] px-4 py-2.5 text-sm font-semibold text-[#334155]">Choose file</button></div>
+      {file && <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-lg bg-[#F8FAFC] p-3"><p className="truncate text-sm text-[#334155]">{file.name} · {(file.size / 1024 / 1024).toFixed(1)} MB</p><button disabled={upload.isPending} onClick={() => upload.mutate(file)} className={button}>{upload.isPending ? "Uploading…" : "Upload resume"}</button></div>}
+      {error && <p role="alert" className="mt-3 text-sm text-red-700">{error}</p>}
+      {remove.isError && <p role="alert" className="mt-3 text-sm text-red-700">Could not delete this resume. Please retry.</p>}
+    </section>
+    <section className="mt-7"><h2 className="text-base font-semibold text-[#172554]">Your files</h2>
+      {list.isLoading ? <p className="mt-4 text-sm text-[#64748B]">Loading resumes…</p> : list.isError ? <div role="alert" className="mt-4 rounded-xl border border-red-200 bg-white p-5 text-sm text-red-700">Could not load your resume library. <button onClick={() => void list.refetch()} className="font-semibold underline">Try again</button></div> : list.data?.length ? <div className="mt-3 space-y-3">{list.data.map((resume) => <article key={resume.id} className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-[#E2E8F0] bg-white p-4 shadow-sm"><div className="min-w-0"><h3 className="truncate text-sm font-semibold text-[#172554]">{resume.title}</h3><p className="mt-1 text-xs capitalize text-[#64748B]">{resume.currentVersion ? `${(Number(resume.currentVersion.fileSize) / 1024 / 1024).toFixed(1)} MB · uploaded ${new Date(resume.currentVersion.uploadedAt).toLocaleDateString()} · ${resume.currentVersion.processingStatus}` : resume.status}</p></div><div className="flex gap-2"><button onClick={() => void download(resume.id)} className="rounded-lg border border-[#CBD5E1] px-3 py-2 text-xs font-semibold text-[#334155]">Download</button><button disabled={remove.isPending} onClick={() => remove.mutate(resume.id)} className="rounded-lg border border-[#FECACA] px-3 py-2 text-xs font-semibold text-[#B91C1C]">Delete</button></div></article>)}</div> : <div className="mt-4 rounded-xl border border-dashed border-[#CBD5E1] bg-white p-8 text-center"><h3 className="text-sm font-semibold text-[#172554]">No resumes uploaded</h3><p className="mt-2 text-sm text-[#64748B]">Add a PDF or DOCX to keep a private copy in your library.</p></div>}
+    </section>
+  </div></main></div>;
 }

@@ -1,0 +1,105 @@
+[
+  {
+    "id": "extension.vector",
+    "label": "Create extension \"vector\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "objectType": "dependency",
+        "name": "vector"
+      }
+    },
+    "precheck": [
+      {
+        "description": "verify extension \"vector\" is not installed",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_extension\" WHERE \"extname\" = $1) AS \"result\"",
+        "params": [
+          "vector"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "extension \"vector\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create extension \"vector\"",
+        "sql": "CREATE EXTENSION IF NOT EXISTS \"vector\""
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "confirm extension \"vector\" is installed",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_extension\" WHERE \"extname\" = $1) AS \"result\"",
+        "params": [
+          "vector"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "extension \"vector\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "column.public.EmbeddingRecord.vector",
+    "label": "Add column \"vector\" to \"EmbeddingRecord\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "vector",
+        "table": "EmbeddingRecord"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"vector\" is missing",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "EmbeddingRecord",
+          "vector"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "column \"vector\" on \"EmbeddingRecord\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add column \"vector\"",
+        "sql": "ALTER TABLE \"public\".\"EmbeddingRecord\" ADD COLUMN \"vector\" vector(1536)"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"vector\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "EmbeddingRecord",
+          "vector"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"vector\" on \"EmbeddingRecord\""
+        }
+      },
+      {
+        "description": "verify column \"vector\" has type \"vector(1536)\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_attribute\" AS \"a\" WHERE (\"a\".\"attrelid\" = to_regclass($1) AND \"a\".\"attname\" = $2 AND \"a\".\"atttypid\" = to_regtype($3) AND NOT (\"a\".\"attisdropped\"))) AS \"result\"",
+        "params": [
+          "\"public\".\"EmbeddingRecord\"",
+          "vector",
+          "vector(1536)"
+        ]
+      }
+    ]
+  }
+]

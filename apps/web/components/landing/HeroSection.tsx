@@ -42,14 +42,14 @@ export default function HeroSection() {
             </p>
             <div className="rounded-md bg-[#EEF2FF] px-2.5 py-1.5">
               <p className="text-[10px] font-semibold leading-[1.45em] text-[#4F46E5]">
-                Updated today
+                Illustrative preview
               </p>
             </div>
           </div>
           <div className="grid grid-cols-2 gap-3">
             <div className="flex flex-col gap-1.5 rounded-xl border border-[#E2E8F0] bg-white px-3 py-3">
               <p className="text-[10px] font-medium leading-[1.45em] text-[#475569]">
-                Resume score
+                Sample resume score
               </p>
               <p className="text-[22px] font-semibold leading-[1.45em] text-[#172554]">
                 78 &#x2F; 100
@@ -60,7 +60,7 @@ export default function HeroSection() {
             </div>
             <div className="flex flex-col gap-1.5 rounded-xl border border-[#E2E8F0] bg-white px-3 py-3">
               <p className="text-[10px] font-medium leading-[1.45em] text-[#475569]">
-                Skill match
+                Sample skill match
               </p>
               <p className="text-[22px] font-semibold leading-[1.45em] text-[#172554]">
                 82%

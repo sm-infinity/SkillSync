@@ -40,11 +40,11 @@ export default function JobDiscoverySection() {
               Find roles that fit your goals and current evidence.
             </h2>
             <p className="mt-2 text-[13px] text-[#64748B]">
-              See matched and missing skills before you decide whether to apply.
+              Example listings show how matched and missing skills will appear once live job data is connected.
             </p>
           </div>
           <span className="shrink-0 text-xs font-semibold text-[#4F46E5]">
-            Curated for your profile <span aria-hidden="true">↗</span>
+            Product preview <span aria-hidden="true">↗</span>
           </span>
         </div>
         <div className="mt-5 grid gap-3 md:grid-cols-3">
@@ -68,11 +68,11 @@ export default function JobDiscoverySection() {
                     {job.company}
                   </p>
                   <p className="mt-1 text-[10px] text-[#64748B]">
-                    Recommended role
+                    Example role
                   </p>
                 </div>
                 <span className="ml-auto rounded-full bg-[#F0FDF4] px-2.5 py-1 text-[10px] font-semibold text-[#15803D]">
-                  {job.match}% fit
+                  {job.match}% sample fit
                 </span>
               </div>
               <p className="mt-5 text-[15px] font-semibold tracking-tight text-[#0F172A]">
