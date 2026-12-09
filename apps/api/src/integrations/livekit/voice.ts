@@ -3,6 +3,7 @@ import { AccessToken, LiveKitAPI, TrackSource } from 'livekit-server-sdk';
 import { env } from '../../config/env.js';
 import { HttpError } from '../../lib/http.js';
 import { db } from '../../prisma/db.js';
+import { hasCurrentVoiceTranscriptConsent } from '../../modules/interviews/policy.js';
 
 function configured() {
   if (!env.livekitUrl || !env.livekitApiKey || !env.livekitApiSecret || !env.livekitAgentName) {
@@ -19,6 +20,14 @@ export async function createInterviewVoiceConnection(userId: string, sessionId: 
     db.orm.public.InterviewQuestion.where({ sessionId }).all(),
     db.orm.public.InterviewConfiguration.where({ sessionId }).first(),
   ]);
+  const transcriptConsents = await db.orm.public.UserConsent.where({
+    userId,
+    purpose: `mock_interview_voice_transcript:${sessionId}`,
+  }).all();
+  const saveTranscript = hasCurrentVoiceTranscriptConsent(transcriptConsents);
+  if (saveTranscript && !env.interviewAgentCallbackSecret) {
+    throw new HttpError(503, 'VOICE_TRANSCRIPT_SYNC_NOT_CONFIGURED', 'Voice transcript storage is not configured');
+  }
   questions.sort((a, b) => a.sequence - b.sequence);
   const roomName = session.livekitRoom ?? `skillsync-${session.id}`;
   const apiHost = env.livekitUrl!.replace(/^wss:/, 'https:').replace(/^ws:/, 'http:');
@@ -35,6 +44,7 @@ export async function createInterviewVoiceConnection(userId: string, sessionId: 
           difficulty: session.difficulty,
           focusAreas: config?.focusAreas ?? [],
           questions: questions.map(({ prompt }) => prompt),
+          saveTranscript,
         }),
       });
       await db.orm.public.InterviewSession.where({ id: sessionId, userId }).update({ livekitRoom: roomName });

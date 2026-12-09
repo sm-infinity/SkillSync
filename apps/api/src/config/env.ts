@@ -22,6 +22,10 @@ const port = Number(process.env.PORT ?? 4000);
 if (!Number.isInteger(port) || port < 1 || port > 65535) {
   throw new Error('PORT must be an integer between 1 and 65535');
 }
+const trustProxyHops = Number(process.env.TRUST_PROXY_HOPS ?? 0);
+if (!Number.isInteger(trustProxyHops) || trustProxyHops < 0 || trustProxyHops > 10) {
+  throw new Error('TRUST_PROXY_HOPS must be an integer between 0 and 10');
+}
 
 const webUrl = new URL(required('WEB_URL'));
 const pythonServiceUrlValue = process.env.PYTHON_SERVICE_URL?.trim();
@@ -88,9 +92,26 @@ if (process.env.LLM_MODEL_PRICING_JSON?.trim()) {
   }
 }
 
+const awsStorageConfigured = Boolean(
+  process.env.AWS_ACCESS_KEY_ID?.trim() || process.env.AWS_SECRET_ACCESS_KEY?.trim()
+  || process.env.AWS_ENDPOINT_URL_S3?.trim() || process.env.AWS_ENDPOINT_URL?.trim(),
+);
+const storageCredentials = awsStorageConfigured ? {
+  accessKeyId: process.env.AWS_ACCESS_KEY_ID?.trim() || undefined,
+  secretAccessKey: process.env.AWS_SECRET_ACCESS_KEY?.trim() || undefined,
+  endpoint: process.env.AWS_ENDPOINT_URL_S3?.trim() || process.env.AWS_ENDPOINT_URL?.trim() || undefined,
+  region: process.env.AWS_REGION?.trim() || undefined,
+} : {
+  accessKeyId: process.env.PRISMA_S3_ACCESS_KEY_ID?.trim() || undefined,
+  secretAccessKey: process.env.PRISMA_S3_SECRET_ACCESS_KEY?.trim() || undefined,
+  endpoint: process.env.PRISMA_S3_ENDPOINT?.trim() || undefined,
+  region: process.env.PRISMA_S3_REGION?.trim() || undefined,
+};
+
 export const env = {
   nodeEnv,
   port,
+  trustProxyHops,
   webOrigin: webUrl.origin,
   apiBaseUrl: process.env.API_BASE_URL ?? `http://localhost:${port}`,
   databaseUrl: normalizedPostgresUrl('DATABASE_URL'),
@@ -114,12 +135,13 @@ export const env = {
   livekitUrl: process.env.LIVEKIT_URL?.trim() || undefined,
   livekitApiKey: process.env.LIVEKIT_API_KEY?.trim() || undefined,
   livekitApiSecret: process.env.LIVEKIT_API_SECRET?.trim() || undefined,
+  interviewAgentCallbackSecret: process.env.INTERVIEW_AGENT_CALLBACK_SECRET?.trim() || undefined,
   livekitAgentName: process.env.LIVEKIT_AGENT_NAME?.trim() || 'skillsync-interviewer',
-  storageAccessKeyId: process.env.AWS_ACCESS_KEY_ID?.trim() || undefined,
-  storageSecretAccessKey: process.env.AWS_SECRET_ACCESS_KEY?.trim() || undefined,
-  storageEndpoint: process.env.AWS_ENDPOINT_URL_S3?.trim() || undefined,
-  storageRegion: process.env.AWS_REGION?.trim() || undefined,
-  storageBucket: process.env.NEON_STORAGE_BUCKET?.trim() || undefined,
+  storageAccessKeyId: storageCredentials.accessKeyId,
+  storageSecretAccessKey: storageCredentials.secretAccessKey,
+  storageEndpoint: storageCredentials.endpoint,
+  storageRegion: storageCredentials.region,
+  storageBucket: process.env.NEON_STORAGE_BUCKET?.trim() || process.env.PRISMA_S3_BUCKET?.trim() || undefined,
   pythonServiceUrl: pythonServiceUrlValue?.replace(/\/$/, ''),
   pythonServiceSecret: process.env.PYTHON_SERVICE_SECRET?.trim() || undefined,
   pythonProcessingTimeoutMs: Number(process.env.PYTHON_PROCESSING_TIMEOUT ?? 300_000),
@@ -142,7 +164,7 @@ if (livekitSettings.some(Boolean) && livekitSettings.some((value) => !value)) {
 
 const storageSettings = [env.storageAccessKeyId, env.storageSecretAccessKey, env.storageEndpoint, env.storageRegion];
 if (storageSettings.some(Boolean) && storageSettings.some((value) => !value)) {
-  throw new Error('AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY, AWS_ENDPOINT_URL_S3, and AWS_REGION must be set together');
+  throw new Error('Set the access key, secret key, endpoint, and region together using either AWS_* or PRISMA_S3_* variables');
 }
 
 if (!env.databaseUrl.startsWith('postgres://') && !env.databaseUrl.startsWith('postgresql://')) {

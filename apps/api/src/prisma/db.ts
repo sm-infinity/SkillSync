@@ -2,12 +2,17 @@ import { PrismaPg } from '@prisma/adapter-pg';
 import type * as Models from '../../generated/prisma/client.js';
 import { PrismaClient } from '../../generated/prisma/client.js';
 import { env } from '../config/env.js';
+import { logEvent } from '../lib/logger.js';
+import { createQuery, type Executor, type Filter } from './query.js';
 
 const adapter = new PrismaPg({ connectionString: env.databaseUrl });
-export const prisma = new PrismaClient({ adapter });
+export const prisma = new PrismaClient({ adapter, log: [{ emit: 'event', level: 'query' }] });
+prisma.$on('query', (event) => {
+  logEvent('info', 'database.query_completed', {
+    durationMs: event.duration,
+  });
+});
 
-type Executor = Record<string, any>;
-type Filter = Record<string, unknown>;
 type ModelRows = {
   User: Models.User; UserProfile: Models.UserProfile; UserPreference: Models.UserPreference;
   Education: Models.Education; Experience: Models.Experience; Project: Models.Project;
@@ -34,11 +39,12 @@ type QueryApi<Row> = {
   all: () => Promise<Row[]>;
   first: () => Promise<Row | null>;
   update: (data: Record<string, unknown>) => Promise<Row | null>;
+  updateMany: (data: Record<string, unknown>) => Promise<number>;
   delete: () => Promise<Row | null>;
 };
 type ModelApi<Row> = {
   all: () => Promise<Row[]>;
-  where: (where: Partial<Row>) => QueryApi<Row>;
+  where: (where: Filter) => QueryApi<Row>;
   select: <Field extends keyof Row>(...fields: Field[]) => QueryApi<Pick<Row, Field>>;
   create: (data: Record<string, unknown>) => Promise<Row>;
 };
@@ -61,25 +67,6 @@ function createModel(client: Executor, modelName: string) {
     where: (where: Filter) => createQuery(delegate, where),
     select: (...fields: string[]) => createQuery(delegate, {}, fields),
     create: (data: Record<string, unknown>) => delegate.create({ data }),
-  };
-}
-
-function createQuery(delegate: Executor, where: Filter, fields?: string[]) {
-  const select = fields?.length ? Object.fromEntries(fields.map((field) => [field, true])) : undefined;
-  return {
-    where: (additional: Filter) => createQuery(delegate, { ...where, ...additional }, fields),
-    all: () => delegate.findMany({ where, ...(select ? { select } : {}) }),
-    first: () => delegate.findFirst({ where, ...(select ? { select } : {}) }),
-    update: async (data: Record<string, unknown>) => {
-      const current = await delegate.findFirst({ where, select: { id: true } });
-      if (!current) return null;
-      return delegate.update({ where: { id: current.id }, data });
-    },
-    delete: async () => {
-      const current = await delegate.findFirst({ where, select: { id: true } });
-      if (!current) return null;
-      return delegate.delete({ where: { id: current.id } });
-    },
   };
 }
 

@@ -48,7 +48,7 @@ Compare these results with the recovery point, check `/ready` against the restor
 
 ## Resume object recovery
 
-PostgreSQL backups do not include resume binaries in Neon Object Storage. Configure a separate encrypted S3-compatible backup destination and a scheduled job with read access to the private Neon bucket and write access to that destination. Keep the backup credentials out of the API and processing-service environments. Preserve object keys exactly: `ResumeVersion.objectKey` is the reference used by the application and document processor.
+PostgreSQL backups do not include resume binaries in the configured object store. Configure a separate encrypted S3-compatible backup destination and a scheduled job with read access to the private application bucket and write access to that destination. Keep the backup credentials out of the API and processing-service environments. Preserve object keys exactly: `ResumeVersion.objectKey` is the reference used by the application and document processor.
 
 For a database point-in-time restore, restore the corresponding object snapshot before reopening resume download or processing. If a database recovery point refers to an object that is unavailable, leave that resume marked unavailable and restore the object from the nearest usable backup; do not replace it with an unrelated file. Check the object inventory and test one restored download through the API before traffic is switched.
 
@@ -66,4 +66,6 @@ Use a managed Redis service with persistence and provider backups enabled in hos
 6. Start the public job-ingestion worker and, if configured, the LiveKit agent.
 7. Verify authenticated profile, resume, job, application, and interview reads before opening the service to users.
 
-The API exposes `/health` for process liveness and `/ready` for database readiness. Sentry DSNs and provider credentials must be present in the deployment secret manager before enabling the corresponding service integrations.
+The API exposes `/health` for process liveness and `/ready` for database and configured Redis readiness. A `503` from `/ready` indicates that a required dependency is unavailable; inspect the matching JSON error event for its service and error type. Sentry DSNs and provider credentials must be present in the deployment secret manager before enabling the corresponding service integrations.
+
+API, worker, and Python processing-service stdout logs are JSON events. Use the API `requestId` and W3C `traceparent`-derived `traceId` to correlate request completion and error events with Sentry; resume worker IDs are propagated to Python extraction logs. Completion events include route template, status, and latency, without request or query contents. Database query events record duration only. Resume and job-ingestion workers report waiting, active, delayed, and failed queue counts once per minute. The processing service records extraction status, duration, and aggregate page and character counts without logging signed URLs or extracted text.

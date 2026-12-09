@@ -21,10 +21,10 @@ let client: S3Client | undefined;
 let corsVerifiedAt = 0;
 let corsUpdate: Promise<void> | undefined;
 
-export function getNeonStorage() {
+export function getObjectStorage() {
   const { storageAccessKeyId, storageSecretAccessKey, storageEndpoint, storageRegion, storageBucket } = env;
   if (!storageAccessKeyId || !storageSecretAccessKey || !storageEndpoint || !storageRegion || !storageBucket) {
-    throw new HttpError(503, 'OBJECT_STORAGE_NOT_CONFIGURED', 'Neon Object Storage credentials and bucket are required for resume files');
+    throw new HttpError(503, 'OBJECT_STORAGE_NOT_CONFIGURED', 'S3-compatible object storage credentials and bucket are required for resume files');
   }
   let endpoint: URL;
   try { endpoint = new URL(storageEndpoint); } catch { throw new Error('AWS_ENDPOINT_URL_S3 must be a valid URL'); }
@@ -43,7 +43,7 @@ export function getNeonStorage() {
 }
 
 async function ensureBucketCors() {
-  const { client: storage, bucket } = getNeonStorage();
+  const { client: storage, bucket } = getObjectStorage();
   if (Date.now() - corsVerifiedAt < 5 * 60 * 1000) return;
   if (corsUpdate) return corsUpdate;
   corsUpdate = (async () => {
@@ -56,7 +56,7 @@ async function ensureBucketCors() {
         ?? (error as { name?: string }).name;
       const status = (error as { $metadata?: { httpStatusCode?: number } }).$metadata?.httpStatusCode;
       if (code !== 'NoSuchCORSConfiguration' && status !== 404) {
-        throw new HttpError(503, 'OBJECT_STORAGE_UNAVAILABLE', 'Neon Object Storage could not be reached');
+        throw new HttpError(503, 'OBJECT_STORAGE_UNAVAILABLE', 'The configured object storage could not be reached');
       }
     }
 
@@ -82,7 +82,7 @@ async function ensureBucketCors() {
           },
         }));
       } catch {
-        throw new HttpError(503, 'OBJECT_STORAGE_CORS_UNAVAILABLE', 'The Neon bucket CORS rules could not be updated');
+        throw new HttpError(503, 'OBJECT_STORAGE_CORS_UNAVAILABLE', 'The object storage bucket CORS rules could not be updated');
       }
     }
     corsVerifiedAt = Date.now();
@@ -104,7 +104,7 @@ export function validateResumeUpload(fileName: string, mimeType: string, fileSiz
 }
 
 export async function createResumeUploadUrl(input: { objectKey: string; mimeType: string }) {
-  const { client: storage, bucket } = getNeonStorage();
+  const { client: storage, bucket } = getObjectStorage();
   await ensureBucketCors();
   const command = new PutObjectCommand({ Bucket: bucket, Key: input.objectKey, ContentType: input.mimeType });
   const uploadUrl = await getSignedUrl(storage, command, { expiresIn: 300 });
@@ -112,7 +112,7 @@ export async function createResumeUploadUrl(input: { objectKey: string; mimeType
 }
 
 export async function verifyResumeObject(input: { objectKey: string; mimeType: string; fileSize: number }) {
-  const { client: storage, bucket } = getNeonStorage();
+  const { client: storage, bucket } = getObjectStorage();
   try {
     const head = await storage.send(new HeadObjectCommand({ Bucket: bucket, Key: input.objectKey }));
     if (head.ContentLength !== input.fileSize || head.ContentType !== input.mimeType) {
@@ -134,7 +134,7 @@ export async function createResumeDownloadUrl(objectKey: string, fileName: strin
   if (!Number.isInteger(expiresIn) || expiresIn < 60 || expiresIn > 3_600) {
     throw new Error('Resume download URL expiry must be between 60 and 3600 seconds');
   }
-  const { client: storage, bucket } = getNeonStorage();
+  const { client: storage, bucket } = getObjectStorage();
   const encodedName = encodeURIComponent(fileName);
   const contentDisposition = `attachment; filename="resume"; filename*=UTF-8''${encodedName}`;
   return getSignedUrl(storage, new GetObjectCommand({
@@ -146,12 +146,12 @@ export async function createResumeDownloadUrl(objectKey: string, fileName: strin
 }
 
 export async function createResumeProcessingUrl(objectKey: string) {
-  const { client: storage, bucket } = getNeonStorage();
+  const { client: storage, bucket } = getObjectStorage();
   return getSignedUrl(storage, new GetObjectCommand({ Bucket: bucket, Key: objectKey }), { expiresIn: 300 });
 }
 
 export async function deleteResumeObject(objectKey: string) {
-  const { client: storage, bucket } = getNeonStorage();
+  const { client: storage, bucket } = getObjectStorage();
   await storage.send(new DeleteObjectCommand({ Bucket: bucket, Key: objectKey }));
 }
 

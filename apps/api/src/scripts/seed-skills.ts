@@ -1,6 +1,7 @@
 import 'dotenv/config';
 import { randomUUID } from 'node:crypto';
 import { db } from '../prisma/db.js';
+import { logEvent } from '../lib/logger.js';
 
 const catalog = [
   { category: 'Programming languages', skills: [
@@ -80,7 +81,7 @@ async function main() {
       }
     }
   });
-  console.info('[skill-catalog] seed complete', { categoriesCreated, skillsCreated, aliasesCreated });
+  logEvent('info', 'skill_catalog.seed_completed', { categoriesCreated, skillsCreated, aliasesCreated });
 }
 
 try {

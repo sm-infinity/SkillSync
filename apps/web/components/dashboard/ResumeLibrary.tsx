@@ -31,7 +31,7 @@ export default function ResumeLibrary() {
       return api("/api/v1/resumes/confirm-upload", { method: "POST", body: JSON.stringify({ resumeId: intent.resumeId, versionId: intent.versionId }) });
     },
     onSuccess: async () => { setFile(null); setError(""); await cache.invalidateQueries({ queryKey: ["resumes"] }); },
-    onError: () => setError("Upload failed. Check that the Neon bucket and its browser CORS settings are ready, then retry."),
+    onError: () => setError("Upload failed. Check that your S3-compatible bucket and its browser CORS settings are ready, then retry."),
   });
   const remove = useMutation({
     mutationFn: (id: string) => api(`/api/v1/resumes/${id}`, { method: "DELETE" }),
@@ -61,7 +61,7 @@ export default function ResumeLibrary() {
 
   return <div className="flex min-h-screen flex-col bg-[#F8FAFC] text-[#0F172A] md:flex-row"><DashboardSidebar activeItem="resume-analyzer" /><main className="min-w-0 flex-1 px-4 py-7 sm:px-7"><div className="mx-auto max-w-5xl">
     <p className="text-xs text-[#64748B]">Career workspace / Resume library</p><h1 className="mt-2 text-2xl font-semibold text-[#172554]">Resume library</h1><p className="mt-2 text-sm text-[#64748B]">Upload private resume files and manage them from your account.</p>
-    <section className="mt-6 rounded-xl border border-[#E2E8F0] bg-white p-5 shadow-sm"><div className="flex flex-wrap items-center justify-between gap-4"><div><h2 className="text-sm font-semibold text-[#172554]">Add a resume</h2><p className="mt-1 text-xs text-[#64748B]">PDF or DOCX · Up to 10 MB · Stored in Neon Object Storage</p></div><input ref={inputRef} type="file" accept=".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document" className="sr-only" onChange={(event) => { selectFile(event.currentTarget.files?.[0]); event.currentTarget.value = ""; }} /><button onClick={() => inputRef.current?.click()} className="rounded-lg border border-[#CBD5E1] px-4 py-2.5 text-sm font-semibold text-[#334155]">Choose file</button></div>
+    <section className="mt-6 rounded-xl border border-[#E2E8F0] bg-white p-5 shadow-sm"><div className="flex flex-wrap items-center justify-between gap-4"><div><h2 className="text-sm font-semibold text-[#172554]">Add a resume</h2><p className="mt-1 text-xs text-[#64748B]">PDF or DOCX · Up to 10 MB · Stored in private object storage</p></div><input ref={inputRef} type="file" accept=".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document" className="sr-only" onChange={(event) => { selectFile(event.currentTarget.files?.[0]); event.currentTarget.value = ""; }} /><button onClick={() => inputRef.current?.click()} className="rounded-lg border border-[#CBD5E1] px-4 py-2.5 text-sm font-semibold text-[#334155]">Choose file</button></div>
       {file && <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-lg bg-[#F8FAFC] p-3"><p className="truncate text-sm text-[#334155]">{file.name} · {(file.size / 1024 / 1024).toFixed(1)} MB</p><button disabled={upload.isPending} onClick={() => upload.mutate(file)} className={button}>{upload.isPending ? "Uploading…" : "Upload resume"}</button></div>}
       {error && <p role="alert" className="mt-3 text-sm text-red-700">{error}</p>}
       {remove.isError && <p role="alert" className="mt-3 text-sm text-red-700">Could not delete this resume. Please retry.</p>}

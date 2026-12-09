@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { db } from '../../prisma/db.js';
 import { HttpError } from '../../lib/http.js';
 import { loadJobSalaries, searchVerifiedJobsHybrid } from '../../prisma/raw-db.js';
+import { isEntryLevelJob } from './job-filters.js';
 
 type Status = 'interested' | 'saved' | 'applied' | 'assessment' | 'interview' | 'offer' | 'rejected' | 'withdrawn';
 const statuses = ['interested', 'saved', 'applied', 'assessment', 'interview', 'offer', 'rejected', 'withdrawn'] as const;
@@ -11,6 +12,7 @@ type JobFilters = {
   location?: string;
   arrangement?: 'remote' | 'hybrid' | 'onsite' | 'unknown';
   employmentType?: 'full_time' | 'part_time' | 'contract' | 'internship' | 'temporary';
+  entryLevel?: boolean;
   salaryMin?: number;
   salaryMax?: number;
 };
@@ -34,6 +36,7 @@ export async function listActiveJobs(filters: JobFilters = {}, maxResults = 100)
     .filter((job) => !filters.location || `${job.location ?? ''} ${job.country ?? ''}`.toLocaleLowerCase().includes(filters.location.toLocaleLowerCase()))
     .filter((job) => !filters.arrangement || job.arrangement === filters.arrangement)
     .filter((job) => !filters.employmentType || job.employmentType === filters.employmentType)
+    .filter((job) => !filters.entryLevel || isEntryLevelJob(job))
     .filter((job) => filters.salaryMin === undefined || (salaries.get(job.id)?.salaryMax !== null && salaries.get(job.id)?.salaryMax !== undefined && salaries.get(job.id)!.salaryMax! >= filters.salaryMin!))
     .filter((job) => filters.salaryMax === undefined || (salaries.get(job.id)?.salaryMin !== null && salaries.get(job.id)?.salaryMin !== undefined && salaries.get(job.id)!.salaryMin! <= filters.salaryMax!))
     .sort((left, right) => searchRanking
@@ -69,9 +72,13 @@ export async function getActiveJob(jobId: string) {
 
 export async function listSavedJobs(userId: string) {
   const saved = await db.orm.public.SavedJob.where({ userId }).all();
+  const now = Date.now();
+  const freshnessCutoff = now - 7 * 24 * 60 * 60 * 1_000;
   const jobs = await Promise.all(saved.map(async (entry) => {
     const job = await db.orm.public.Job.where({ id: entry.jobId }).first();
-    return { savedAt: entry.createdAt, job: job ? {
+    const available = Boolean(job && job.status === 'active' && job.lastVerifiedAt
+      && job.lastVerifiedAt.getTime() >= freshnessCutoff && (!job.expiresAt || job.expiresAt.getTime() > now));
+    return { savedAt: entry.createdAt, available, job: job ? {
       ...job,
       companyName: job.companyId ? (await db.orm.public.Company.where({ id: job.companyId }).first())?.name ?? null : null,
     } : null };
@@ -84,8 +91,7 @@ export async function listSavedJobs(userId: string) {
 }
 
 export async function saveJob(userId: string, jobId: string) {
-  const job = await db.orm.public.Job.where({ id: jobId, status: 'active' }).first();
-  if (!job) throw new HttpError(404, 'RESOURCE_NOT_FOUND', 'Active job not found');
+  await getActiveJob(jobId);
   const current = await db.orm.public.SavedJob.where({ userId, jobId }).first();
   if (current) return current;
   try {
@@ -129,8 +135,7 @@ export async function createApplication(userId: string, fields: {
   nextStepAt?: Date | null;
 }) {
   if (fields.jobId) {
-    const job = await db.orm.public.Job.where({ id: fields.jobId }).first();
-    if (!job) throw new HttpError(404, 'RESOURCE_NOT_FOUND', 'Job not found');
+    await getActiveJob(fields.jobId);
   }
   const status = fields.status ?? 'interested';
   return db.transaction(async (tx) => {
@@ -159,11 +164,16 @@ export async function updateApplication(userId: string, id: string, fields: {
   const changedStatus = fields.status !== undefined && fields.status !== current.status;
   if (Object.keys(updates).length === 0) return current;
   return db.transaction(async (tx) => {
-    const updated = await tx.orm.public.Application.where({ id, userId }).update(updates);
+    if (changedStatus && fields.status) {
+      const count = await tx.orm.public.Application.where({ id, userId, status: current.status }).updateMany(updates);
+      if (!count) throw new HttpError(409, 'APPLICATION_STATE_CONFLICT', 'The application changed before this status update was saved');
+    } else {
+      await tx.orm.public.Application.where({ id, userId }).update(updates);
+    }
     if (changedStatus && fields.status) {
       await tx.orm.public.ApplicationEvent.create({ id: randomUUID(), applicationId: id, fromStatus: current.status, toStatus: fields.status, note: eventNote ?? null });
     }
-    return updated;
+    return tx.orm.public.Application.where({ id, userId }).first();
   });
 }
 

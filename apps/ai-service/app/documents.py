@@ -1,7 +1,6 @@
 import io
 import re
 import zipfile
-from urllib.parse import urlparse
 
 import httpx
 import pdfplumber
@@ -11,6 +10,7 @@ from docx import Document
 from fastapi import HTTPException
 
 from .schemas import ExtractRequest, ExtractResponse, ExtractedPage
+from .storage_hosts import is_allowed_signed_url
 
 MAX_BYTES = 10 * 1024 * 1024
 MAX_PAGES = 30
@@ -22,14 +22,7 @@ MAX_DOCX_ENTRIES = 2_000
 
 
 def _validate_signed_url(url: str, allowed_hosts: set[str]) -> None:
-    parsed = urlparse(url)
-    if (
-        parsed.scheme != "https"
-        or not parsed.hostname
-        or parsed.hostname.lower() not in allowed_hosts
-        or parsed.port not in (None, 443)
-        or not parsed.query
-    ):
+    if not is_allowed_signed_url(url, allowed_hosts):
         raise HTTPException(status_code=400, detail="The storage URL host is not allowed")
 
 

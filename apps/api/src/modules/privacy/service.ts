@@ -1,8 +1,9 @@
 import { Pool } from 'pg';
 import { clerkClient } from '@clerk/express';
+import type { JobType } from 'bullmq';
 import { env } from '../../config/env.js';
 import { HttpError } from '../../lib/http.js';
-import { createResumeDownloadUrl, deleteResumeObject } from '../../integrations/storage/neon.js';
+import { createResumeDownloadUrl, deleteResumeObject } from '../../integrations/storage/s3-compatible.js';
 import { getResumeQueue } from '../../queues/resume-processing.js';
 
 const pool = new Pool({
@@ -158,7 +159,7 @@ async function removePendingResumeJobs(resumeIds: string[]) {
   const queue = getResumeQueue();
   const [active, waiting] = await Promise.all([
     queue.getJobs(['active'], 0, -1, true),
-    queue.getJobs(['waiting', 'delayed', 'waiting-children', 'prioritized', 'completed', 'failed'], 0, -1, true),
+    queue.getJobs(['waiting', 'paused' as JobType, 'delayed', 'waiting-children', 'prioritized', 'completed', 'failed'], 0, -1, true),
   ]);
   const belongsToAccount = (job: (typeof active)[number]) => resumeIds.includes(String(job.data['resumeId']));
   if (active.some(belongsToAccount)) {

@@ -2,6 +2,7 @@ import { Queue } from 'bullmq';
 import { Redis } from 'ioredis';
 import { env } from '../config/env.js';
 import { HttpError } from '../lib/http.js';
+import { logEvent } from '../lib/logger.js';
 
 export const jobIngestionQueueName = 'job-ingestion';
 let queue: Queue | undefined;
@@ -18,7 +19,7 @@ export function getJobIngestionQueue(): Queue {
         removeOnFail: { age: 604_800, count: 2_000 },
       },
     });
-    queue.on('error', (error) => console.error('[job-ingestion-queue] Redis connection error', { errorType: error.name }));
+    queue.on('error', (error) => logEvent('error', 'job_ingestion.queue.connection_error', { errorType: error.name }));
   }
   return queue;
 }

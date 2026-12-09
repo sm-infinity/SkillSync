@@ -2,6 +2,7 @@ import { Redis } from 'ioredis';
 import { Queue } from 'bullmq';
 import { env } from '../config/env.js';
 import { HttpError } from '../lib/http.js';
+import { logEvent } from '../lib/logger.js';
 
 export const resumeQueueName = 'resume-processing';
 let queue: Queue | undefined;
@@ -19,7 +20,7 @@ export function getResumeQueue(): Queue {
       },
     });
     queue.on('error', (error) => {
-      console.error('[resume-queue] Redis connection error', { errorType: error.name });
+      logEvent('error', 'resume.queue.connection_error', { errorType: error.name });
     });
   }
   return queue;

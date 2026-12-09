@@ -23,6 +23,7 @@ export async function extractResumeDocument(input: {
   downloadUrl: string;
   mimeType: string;
   fileSize: number;
+  traceId: string;
 }): Promise<ResumeExtraction> {
   if (!env.pythonServiceUrl || !env.pythonServiceSecret) {
     throw new HttpError(503, 'PROCESSING_SERVICE_NOT_CONFIGURED', 'Resume processing is not configured');
@@ -35,6 +36,7 @@ export async function extractResumeDocument(input: {
       headers: {
         authorization: `Bearer ${env.pythonServiceSecret}`,
         'content-type': 'application/json',
+        'x-trace-id': input.traceId,
       },
       body: JSON.stringify({
         download_url: input.downloadUrl,

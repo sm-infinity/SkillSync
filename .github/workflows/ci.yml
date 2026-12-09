@@ -2,6 +2,7 @@ name: CI
 
 on:
   push:
+    branches: [main, codex_work]
   pull_request:
 
 permissions:
@@ -21,6 +22,7 @@ jobs:
       - run: bun install --frozen-lockfile
       - run: bun run lint
       - run: bun run check-types
+      - run: bun run --filter api test
       - run: bun run build
 
   python-service:
@@ -34,5 +36,6 @@ jobs:
         with:
           enable-cache: true
           cache-dependency-glob: apps/ai-service/uv.lock
-      - run: uv sync --project apps/ai-service --locked --no-dev
-      - run: uv run --project apps/ai-service --no-sync python -m compileall -q apps/ai-service/app
+      - run: uv sync --project apps/ai-service --locked
+      - run: uv run --no-sync python -m unittest discover -s tests
+        working-directory: apps/ai-service

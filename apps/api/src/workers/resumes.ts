@@ -2,9 +2,10 @@ import 'dotenv/config';
 import { Redis } from 'ioredis';
 import { Worker } from 'bullmq';
 import { env } from '../config/env.js';
-import { closeResumeQueue, resumeQueueName } from '../queues/resume-processing.js';
+import { closeResumeQueue, getResumeQueue, resumeQueueName } from '../queues/resume-processing.js';
 import { failResumeProcessing, processResume } from '../modules/resumes/service.js';
 import { db } from '../prisma/db.js';
+import { logEvent } from '../lib/logger.js';
 
 if (!env.redisUrl) throw new Error('REDIS_URL is required to run the resume worker');
 
@@ -12,9 +13,14 @@ const connection = new Redis(env.redisUrl, { maxRetriesPerRequest: null, enableR
 const worker = new Worker<{ processingId: string; resumeId: string; versionId: string }>(
   resumeQueueName,
   async (job) => {
+    const startedAt = performance.now();
     try {
       const summary = await processResume(job.data);
-      console.info('[resume-worker] completed', { processingId: job.data.processingId, ...summary });
+      logEvent('info', 'resume.worker.completed', {
+        processingId: job.data.processingId,
+        durationMs: Math.round((performance.now() - startedAt) * 100) / 100,
+        ...summary,
+      });
     } catch (error) {
       const exhausted = job.attemptsMade + 1 >= (job.opts.attempts ?? 1);
       const code = error && typeof error === 'object' && 'code' in error && typeof error.code === 'string'
@@ -26,27 +32,40 @@ const worker = new Worker<{ processingId: string; resumeId: string; versionId: s
   },
   { connection, concurrency: 2, limiter: { max: 10, duration: 60_000 } },
 );
+const queue = getResumeQueue();
+async function logQueueDepth() {
+  try {
+    const counts = await queue.getJobCounts('waiting', 'active', 'delayed', 'failed');
+    logEvent('info', 'resume.queue.depth', counts);
+  } catch (error) {
+    logEvent('warn', 'resume.queue.depth_unavailable', { errorType: error instanceof Error ? error.name : 'UnknownError' });
+  }
+}
+const queueMetricsTimer = setInterval(() => void logQueueDepth(), 60_000);
+void logQueueDepth();
 
 worker.on('failed', async (job, error) => {
   if (!job) return;
   const exhausted = job.attemptsMade >= (job.opts.attempts ?? 1);
-  console.error('[resume-worker] job failed', {
+  logEvent('error', 'resume.worker.job_failed', {
     processingId: job.data.processingId,
     attemptsMade: job.attemptsMade,
     exhausted,
+    ...(job.processedOn ? { durationMs: Math.max(0, Date.now() - job.processedOn) } : {}),
     errorType: error instanceof Error ? error.name : 'UnknownError',
   });
 });
 
 worker.on('error', (error) => {
-  console.error('[resume-worker] worker connection error', { errorType: error.name });
+  logEvent('error', 'resume.worker.connection_error', { errorType: error.name });
 });
 
 let stopping = false;
 async function shutdown(signal: string) {
   if (stopping) return;
   stopping = true;
-  console.info('[resume-worker] shutting down', { signal });
+  clearInterval(queueMetricsTimer);
+  logEvent('info', 'resume.worker.shutdown_started', { signal });
   await worker.close();
   await connection.quit().catch(() => undefined);
   await closeResumeQueue();
@@ -55,4 +74,4 @@ async function shutdown(signal: string) {
 
 process.once('SIGINT', () => void shutdown('SIGINT'));
 process.once('SIGTERM', () => void shutdown('SIGTERM'));
-console.info('[resume-worker] listening', { queue: resumeQueueName, concurrency: 2 });
+logEvent('info', 'resume.worker.listening', { queue: resumeQueueName, concurrency: 2 });

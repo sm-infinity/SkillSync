@@ -1,5 +1,6 @@
 import { env, type LlmProvider } from '../../../config/env.js';
 import { HttpError } from '../../../lib/http.js';
+import { logEvent } from '../../../lib/logger.js';
 import { getConfiguredFeatureModel, getProviderConfig } from './provider-registry.js';
 import { supportsFeature } from './capability-registry.js';
 import type { LlmFeature, StructuredGenerationRequest, StructuredGenerationResponse } from './types.js';
@@ -89,6 +90,7 @@ export async function generateStructured(request: StructuredGenerationRequest): 
 
     for (let attempt = 0; attempt <= RETRIES; attempt += 1) {
       const remainingMs = deadline - Date.now();
+      const attemptStartedAt = Date.now();
       if (remainingMs < 1_000) {
         lastError = new HttpError(504, 'AI_PROVIDER_TIMEOUT', `The ${request.feature.replaceAll('_', ' ')} request timed out after ${request.timeoutMs / 1000} seconds`);
         break providerLoop;
@@ -109,13 +111,15 @@ export async function generateStructured(request: StructuredGenerationRequest): 
         lastProvider = providerName;
         lastModel = model;
         const status = statusCode(error);
-        console.warn('[llm] provider attempt failed', {
+        logEvent('warn', 'llm.provider_attempt_failed', {
           feature: request.feature,
           provider: providerName,
           model,
           status,
           errorType: error instanceof Error ? error.name : 'UnknownError',
           errorCode: error && typeof error === 'object' && 'code' in error && typeof error.code === 'string' ? error.code : undefined,
+          attemptDurationMs: Date.now() - attemptStartedAt,
+          elapsedMs: Date.now() - startedAt,
         });
         if (error instanceof HttpError && error.code === 'AI_INVALID_RESPONSE') break;
         if (!isTransient(error) || attempt >= RETRIES) break;

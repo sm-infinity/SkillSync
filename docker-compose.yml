@@ -88,6 +88,9 @@ services:
         required: false
     environment:
       NODE_ENV: production
+      SKILLSYNC_API_URL: http://host.docker.internal:4000
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     profiles: ["voice-interviews"]
 
 volumes:

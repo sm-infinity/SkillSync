@@ -30,5 +30,7 @@
     "noUnusedParameters": false,
     "noPropertyAccessFromIndexSignature": false,
     "resolveJsonModule": true
-  }
+  },
+  "include": ["app.ts", "src/**/*.ts"],
+  "exclude": ["node_modules", "dist", "migrations", "generated"]
 }

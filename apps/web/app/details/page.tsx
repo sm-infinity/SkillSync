@@ -98,10 +98,17 @@ export default function DetailsPage() {
     setSaving(true);
     setSaveError("");
     const isLastStep = activeStep === onboardingSteps.length - 1;
+    const payload = structuredClone(nextDraft);
+    // The API intentionally rejects blank URLs and empty institutions. Normalize
+    // optional controls before sending a partial onboarding step.
+    for (const field of ["portfolioUrl", "githubUrl", "linkedinUrl"] as const) {
+      if (payload.profile?.[field] === "") payload.profile[field] = null;
+    }
+    if (payload.education?.institution?.trim() === "") delete payload.education.institution;
     try {
       await api(isLastStep ? "/api/v1/onboarding/complete" : "/api/v1/onboarding", {
         method: isLastStep ? "POST" : "PUT",
-        body: JSON.stringify(nextDraft),
+        body: JSON.stringify(payload),
       });
       if (isLastStep) setIsComplete(true);
       else setActiveStep((currentStep) => currentStep + 1);

@@ -4,6 +4,9 @@ import type { ProviderAdapter } from '../gateway/types.js';
 export const generateWithGemini: ProviderAdapter = async (request) => {
   const client = new GoogleGenAI({
     apiKey: request.apiKey,
+    // Vertex AI Express Mode keys use the AQ.* format and are rejected by the
+    // Gemini Developer API endpoint.
+    vertexai: request.apiKey.startsWith('AQ.'),
     httpOptions: { timeout: request.timeoutMs, retryOptions: { attempts: 1 } },
   });
   const response = await client.models.generateContent({

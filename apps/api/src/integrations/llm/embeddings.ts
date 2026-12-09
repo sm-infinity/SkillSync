@@ -11,7 +11,7 @@ export async function generateEmbeddings(texts: string[], taskType: 'RETRIEVAL_D
   if (texts.length === 0 || texts.length > 100 || texts.some((text) => !text.trim() || text.length > 24_000)) {
     throw new HttpError(400, 'AI_REQUEST_INVALID', 'The embedding input is empty or too large');
   }
-  const client = new GoogleGenAI({ apiKey: env.geminiApiKey });
+  const client = new GoogleGenAI({ apiKey: env.geminiApiKey, vertexai: env.geminiApiKey.startsWith('AQ.') });
   const response = await client.models.embedContent({
     model: env.geminiEmbeddingModel,
     contents: texts,

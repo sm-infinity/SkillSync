@@ -1,36 +1,22 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/create-next-app).
+# SkillSync web app
 
-## Getting Started
+The Next.js App Router application is the candidate-facing interface. It uses Clerk for sign-in, TanStack Query for API state, and LiveKit's browser client for voice interview rooms.
 
-First, run the development server:
+## Run locally
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+From the repository root, install dependencies and start PostgreSQL and Redis:
+
+```sh
+bun install
+docker compose up -d postgres redis
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Copy `apps/web/.env.example` to `apps/web/.env.local`, set the Clerk publishable key for the same Clerk application configured in `apps/api/.env`, then start the workspace with `bun dev`. The web app listens on port 3000 and the API on port 4000. The API must be configured and running for authenticated product pages.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Configuration
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load Inter, a custom Google Font.
+`NEXT_PUBLIC_API_URL` selects the API origin and defaults to `http://localhost:4000`. `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY` must match the API's Clerk instance. The corresponding `CLERK_SECRET_KEY` belongs only in the API environment. Never put server secrets in a `NEXT_PUBLIC_` variable.
 
-## Learn More
+## Checks and deployment
 
-To learn more about Next.js, take a look at the following resources:
-
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+Run workspace checks from the root with `bun run check-types` and `bun run build`. Deploy this app from `apps/web` on a Next.js-compatible host, configure the production API URL and Clerk publishable key at build/runtime as required by the host, and allow the web origin in the API's Clerk authorized parties and storage CORS configuration. See [deployment](../../docs/deployment.md) and [environment configuration](../../docs/environment-configuration.md).
